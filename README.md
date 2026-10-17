@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分三层：**规格** (色值推导、尺寸口径与几何常量)、**状态** (把按下 / 悬停 / 聚焦搬出宿主视图的状态实体)，以及**组件** (每枚控件一个视图实体、不需要 key)。展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
 
-> 当前版本：**v0.1.1** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.1.2** (版本号以 `Cargo.toml` 为准)
 
 ## 部署流程
 
@@ -154,6 +154,13 @@ gradient_shell(&state, "save", ring, false, button, cx);
 > **注意：** 函数式 API 的 `key` 在同一页内必须唯一 (它按字符串记状态)；组件层没有这个约束。两层共用同一套规格，外观逐像素一致。
 
 ## 更新说明
+
+### v0.1.2
+
+- 新增 `DoubleBorderInput` 组件：绑定 `Entity<InputState>` 或 `Entity<TextareaState>` (统一落到 `DoubleBorderField`)，自己订阅输入框的 Focus / Blur 维护聚焦环，单行按尺寸压高度、多行保留 `auto_grow`；
+- 组件接管右键菜单：原生菜单换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选，动作目标钉回聚焦的输入框；
+- 禁用文字色用 `undim_text` 反解组件的 50% 压暗，最终 glyph 落在规格色上；
+- 新增无头测试：同一个组件同时渲染单行与多行。
 
 ### v0.1.1
 
