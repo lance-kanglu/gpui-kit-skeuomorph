@@ -4,6 +4,7 @@
 
 use gpui_kit::base::Root;
 use gpui_kit::component::input::{InputState, TextareaState};
+use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext, Window,
@@ -11,6 +12,7 @@ use gpui_kit::{
 };
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, DoubleBorderInput, GradientButton, GradientSegmented,
+    ThemeProgress, ThemeSlider,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -231,6 +233,55 @@ fn double_border_input_accepts_input_and_textarea(cx: &mut TestAppContext) {
         });
         let textarea = cx.new(|cx| DoubleBorderInput::new(textarea.clone(), window, cx));
         cx.new(|_| DoubleBorderHarness { input, textarea })
+    });
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+    })
+    .unwrap();
+}
+
+struct ProgressSliderHarness {
+    progress: Entity<ThemeProgress>,
+    loading: Entity<ThemeProgress>,
+    slider: Entity<ThemeSlider>,
+    range: Entity<ThemeSlider>,
+}
+
+impl Render for ProgressSliderHarness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(self.progress.clone())
+            .child(self.loading.clone())
+            .child(self.slider.clone())
+            .child(self.range.clone())
+    }
+}
+
+#[gpui_kit::test]
+fn theme_progress_and_slider_render(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, _) = open(cx, |_window, cx| {
+        let single = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(40.));
+        let range = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(100.)
+                .default_value((25., 65.))
+        });
+        let progress = cx.new(|_| ThemeProgress::new().value(40.));
+        let loading = cx.new(|_| ThemeProgress::new().loading(true));
+        let slider = cx.new(|cx| ThemeSlider::new(single.clone(), cx));
+        let range = cx.new(|cx| ThemeSlider::new(range.clone(), cx));
+        cx.new(|_| ProgressSliderHarness {
+            progress,
+            loading,
+            slider,
+            range,
+        })
     });
 
     cx.update_window(handle.into(), |_, window, cx| {

@@ -55,7 +55,7 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `interaction` | `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` | 按下 / 悬停 / 聚焦状态实体与渐变描边外壳 |
 | `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
 | `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
-| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；双层边框输入框收单行与多行 |
+| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` | 色值换算与对比度选色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
 
@@ -65,9 +65,10 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 
 ```rust
 use gpui_kit::component::input::{InputState, TextareaState};
+use gpui_kit::component::slider::SliderState;
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderInput, GradientButton,
-    GradientSegmented, GradientSelect,
+    GradientSegmented, GradientSelect, ThemeProgress, ThemeSlider,
 };
 
 let save = cx.new(|_| {
@@ -89,6 +90,11 @@ let path_field = cx.new(|cx| DoubleBorderInput::new(path.clone(), window, cx));
 let bio = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
 let bio_field = cx.new(|cx| DoubleBorderInput::new(bio.clone(), window, cx));
 
+// 进度条与滑块：配色由规格现场推导，滑块的状态与交互仍由 SliderState 提供
+let progress = cx.new(|_| ThemeProgress::new().value(40.));
+let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(35.));
+let volume_slider = cx.new(|cx| ThemeSlider::new(volume.clone(), cx));
+
 // 选择控件：状态在组件里，左键只切换、不抢焦点 (聚焦用 Tab 或右键)
 let notify = cx.new(|cx| ChoiceSwitch::new(cx).label("开启通知"));
 let agree = cx.new(|cx| ChoiceCheckbox::new(cx).label("同意服务条款").checked(true));
@@ -100,6 +106,8 @@ div()
     .child(language)
     .child(path_field)
     .child(bio_field)
+    .child(progress)
+    .child(volume_slider)
     .child(notify)
     .child(agree)
     .child(size)
@@ -108,6 +116,8 @@ div()
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
 
 `DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行保留 `auto_grow`。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
+
+`ThemeProgress` / `ThemeSlider` 把 `progress` 规格里的颜色与几何接到 `gpui_base` 原语上：进度条值 `0..100`、支持加载中；滑块绑定 `SliderState`，单值 / 区间 / 禁用与圆头悬停都由组件处理。同一个 `SliderState` 不要喂给两枚组件，原语的 a11y 节点 id 取自状态实体。
 
 ### 文字光学补偿
 
