@@ -107,7 +107,7 @@ div()
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
 
-`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行保留 `auto_grow`。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
+`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行保留 `auto_grow`。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
 
 ### 文字光学补偿
 

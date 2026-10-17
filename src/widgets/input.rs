@@ -23,6 +23,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::rc::Rc;
 
 /// 双层边框能包住的输入状态：单行 [`InputState`] 或多行 [`TextareaState`]。
 ///
@@ -82,6 +83,7 @@ pub struct DoubleBorderInput {
     size: Size,
     disabled: bool,
     focused: bool,
+    map_input: Option<Rc<dyn Fn(Input) -> Input>>,
     _subscription: Subscription,
 }
 
@@ -114,6 +116,7 @@ impl DoubleBorderInput {
             size: Size::Medium,
             disabled: false,
             focused,
+            map_input: None,
             _subscription: subscription,
         }
     }
@@ -121,6 +124,15 @@ impl DoubleBorderInput {
     /// 四档尺寸之一 (默认 Medium)；多行只影响字号与内缩，不压自动增高的行数。
     pub fn with_size(mut self, size: Size) -> Self {
         self.size = size;
+        self
+    }
+
+    /// 对单行元素做额外配置：闭包在每次渲染时跑一次，可以挂 `cleanable` /
+    /// `mask_toggle` / `prefix` / `suffix` 这类元素级选项。
+    ///
+    /// 多行元素没有这些选项，闭包不会执行。
+    pub fn map_input(mut self, map: impl Fn(Input) -> Input + 'static) -> Self {
+        self.map_input = Some(Rc::new(map));
         self
     }
 
@@ -238,6 +250,10 @@ impl Render for DoubleBorderInput {
                     .border_b_1()
                     .border_color(spec.inner_bottom)
                     .text_color(foreground);
+                let input = match &self.map_input {
+                    Some(map) => map(input),
+                    None => input,
+                };
                 // `Input` 自己有个 `h()` 写的是多行模式的高度字段，单行高度必须走 `Styled::h`。
                 Styled::h(input, double_border_input_height(self.size)).into_any_element()
             }

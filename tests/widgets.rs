@@ -225,7 +225,10 @@ fn double_border_input_accepts_input_and_textarea(cx: &mut TestAppContext) {
     let (handle, _) = open(cx, |window, cx| {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("路径"));
         let textarea = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
-        let input = cx.new(|cx| DoubleBorderInput::new(input.clone(), window, cx));
+        let input = cx.new(|cx| {
+            DoubleBorderInput::new(input.clone(), window, cx)
+                .map_input(|input| input.cleanable(true))
+        });
         let textarea = cx.new(|cx| DoubleBorderInput::new(textarea.clone(), window, cx));
         cx.new(|_| DoubleBorderHarness { input, textarea })
     });
