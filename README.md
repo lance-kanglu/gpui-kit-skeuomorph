@@ -55,7 +55,7 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `interaction` | `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` | 按下 / 悬停 / 聚焦状态实体与渐变描边外壳 |
 | `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
 | `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
-| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key |
+| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` | 色值换算与对比度选色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
 
@@ -65,8 +65,8 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 
 ```rust
 use gpui_kit_skeuomorph::{
-    ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, GradientButton, GradientSegmented,
-    GradientSelect,
+    ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderInput, GradientButton,
+    GradientSegmented, GradientSelect,
 };
 
 let save = cx.new(|_| {
@@ -80,6 +80,10 @@ let language = cx.new(|_| {
     GradientSelect::new(px(220.), ["Rust", "Go", "TypeScript"]).placeholder("选择语言")
 });
 
+// 双层边框输入框：外观由规格决定，聚焦环由组件自己订阅输入框的 Focus / Blur
+let path = cx.new(|cx| InputState::new(window, cx).placeholder("可执行文件路径"));
+let path_field = cx.new(|cx| DoubleBorderInput::new(path.clone(), window, cx));
+
 // 选择控件：状态在组件里，左键只切换、不抢焦点 (聚焦用 Tab 或右键)
 let notify = cx.new(|cx| ChoiceSwitch::new(cx).label("开启通知"));
 let agree = cx.new(|cx| ChoiceCheckbox::new(cx).label("同意服务条款").checked(true));
@@ -89,6 +93,7 @@ div()
     .child(save)
     .child(level)
     .child(language)
+    .child(path_field)
     .child(notify)
     .child(agree)
     .child(size)
