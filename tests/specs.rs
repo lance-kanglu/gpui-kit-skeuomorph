@@ -1,0 +1,146 @@
+//! 规格层的回归测试：这些数字属于样式规格本身，改动必须是有意的。
+//!
+//! 只断言公开 API 算出来的取值，不依赖任何渲染链路 —— 规格层一旦漂移，这里先红。
+
+use gpui_kit::component::Size;
+use gpui_kit::{Hsla, px, rgb};
+use gpui_kit_skeuomorph::*;
+
+#[test]
+fn neutral_gradient_outline_matches_spec() {
+    let light = GradientOutlineSpec::normal(false);
+    assert_eq!(to_hex(light.ring_bottom), 0xcccccc);
+    assert_eq!(to_hex(light.ring_top), 0xe5e5e5);
+    assert_eq!(to_hex(light.fill), 0xfbfbfb);
+    assert_eq!(to_hex(light.foreground), 0x333333);
+    assert_eq!(to_hex(light.hover), 0xf0f0f0);
+    assert_eq!(to_hex(light.active), 0xe8e8e8);
+    assert_eq!(to_hex(light.pressed_foreground), 0x5d5d5d);
+
+    let dark = GradientOutlineSpec::normal(true);
+    assert_eq!(to_hex(dark.ring_bottom), 0x303030);
+    assert_eq!(to_hex(dark.ring_top), 0x353535);
+    assert_eq!(to_hex(dark.fill), 0x2d2d2d);
+    assert_eq!(to_hex(dark.foreground), 0xfafafa);
+}
+
+#[test]
+fn pressed_ring_swaps_the_endpoints() {
+    let spec = GradientOutlineSpec::normal(false);
+    assert_eq!(
+        spec.ring_pair(true),
+        (spec.pressed_ring_bottom, spec.ring_bottom)
+    );
+    assert_eq!(spec.ring_pair(false), (spec.ring_bottom, spec.ring_top));
+    assert_eq!(spec.foreground_for(true), spec.pressed_foreground);
+    assert_eq!(spec.foreground_for(false), spec.foreground);
+}
+
+#[test]
+fn disabled_specs_drop_the_gradient_and_the_theme_color() {
+    let disabled = GradientOutlineSpec::disabled(false);
+    assert_eq!(to_hex(disabled.ring_bottom), to_hex(disabled.ring_top));
+    assert_eq!(to_hex(disabled.fill), to_hex(disabled.hover));
+
+    let primary_disabled = GradientPrimarySpec::disabled(true);
+    assert_eq!(
+        to_hex(primary_disabled.fill),
+        to_hex(GradientOutlineSpec::disabled(true).fill)
+    );
+    assert_eq!(
+        to_hex(primary_disabled.foreground),
+        to_hex(GradientOutlineSpec::disabled(true).foreground)
+    );
+}
+
+#[test]
+fn primary_spec_derives_from_the_theme_color() {
+    let primary: Hsla = rgb(0x0078d4).into();
+    let spec = GradientPrimarySpec::from_primary(primary, false);
+
+    assert_eq!(to_hex(spec.fill), to_hex(brightness(primary, 0.90)));
+    // 上下端必须不同，否则画出来不是渐变。
+    assert_ne!(to_hex(spec.ring_bottom), to_hex(spec.ring_top));
+    // 悬停描边比常态更亮、按下描边比常态更暗。
+    assert!(to_hex(spec.hover_ring_top) > to_hex(spec.ring_top));
+    assert!(to_hex(spec.pressed_ring_top) < to_hex(spec.ring_top));
+    // 按下优先于悬停。
+    assert_eq!(
+        spec.ring_pair(true, true),
+        (spec.pressed_ring_bottom, spec.pressed_ring_top)
+    );
+}
+
+#[test]
+fn progress_colors_follow_the_spec() {
+    assert_eq!(to_hex(track_color(false, false)), 0xcccccc);
+    assert_eq!(to_hex(track_color(false, true)), 0xe5e5e5);
+    assert_eq!(to_hex(track_color(true, false)), 0x303030);
+    assert_eq!(to_hex(track_color(true, true)), 0x151515);
+
+    let primary: Hsla = rgb(0x0078d4).into();
+    assert_eq!(
+        to_hex(fill_color(primary)),
+        to_hex(brightness(primary, FILL_BRIGHTNESS))
+    );
+    let track = track_color(false, true);
+    assert_eq!(
+        to_hex(disabled_fill(primary, track)),
+        to_hex(mix(fill_color(primary), track, DISABLED_MIX))
+    );
+}
+
+#[test]
+fn double_border_height_keeps_rows_aligned() {
+    for (size, expected) in [
+        (Size::XSmall, 19.),
+        (Size::Small, 23.),
+        (Size::Medium, 31.),
+        (Size::Large, 43.),
+    ] {
+        assert_eq!(double_border_input_height(size), px(expected));
+    }
+}
+
+#[test]
+fn segment_geometry_matches_the_button_sizes() {
+    assert_eq!(segment_geometry(Size::XSmall), (px(20.), px(4.)));
+    assert_eq!(segment_geometry(Size::Small), (px(24.), px(8.)));
+    assert_eq!(segment_geometry(Size::Medium), (px(32.), px(10.)));
+    // Large 的段高与 Medium 相同，只差内边距与字号。
+    assert_eq!(segment_geometry(Size::Large), (px(32.), px(12.)));
+    assert_eq!(segment_font_px(Size::XSmall), 12.);
+    assert_eq!(segment_font_px(Size::Medium), 14.);
+    assert_eq!(segment_font_px(Size::Large), 16.);
+}
+
+#[test]
+fn foreground_picks_the_readable_side() {
+    let white: Hsla = rgb(0xffffff).into();
+    let near_black: Hsla = rgb(0x1a1a1a).into();
+    assert_eq!(foreground_on(rgb(0x000000).into()), white);
+    assert_eq!(foreground_on(rgb(0xffffff).into()), near_black);
+}
+
+#[test]
+fn brightness_clamps_out_of_range_channels() {
+    assert_eq!(to_hex(brightness(rgb(0xffffff).into(), 2.0)), 0xffffff);
+    assert_eq!(to_hex(brightness(rgb(0x808080).into(), 0.0)), 0x000000);
+}
+
+#[test]
+fn mix_endpoints_are_the_inputs() {
+    let from: Hsla = rgb(0x102030).into();
+    let to: Hsla = rgb(0xa0b0c0).into();
+    assert_eq!(to_hex(mix(from, to, 0.0)), to_hex(from));
+    assert_eq!(to_hex(mix(from, to, 1.0)), to_hex(to));
+}
+
+#[test]
+fn undim_text_lands_on_the_spec_color_after_dim() {
+    let fill: Hsla = rgb(0xfbfbfb).into();
+    let target: Hsla = rgb(0xa1a1a1).into();
+    let source = undim_text(target, fill);
+    // 组件把源色压半后落在 0.5 * 源色 + 0.5 * 填充，正好等于规格色。
+    assert_eq!(to_hex(mix(source, fill, 0.5)), to_hex(target));
+}

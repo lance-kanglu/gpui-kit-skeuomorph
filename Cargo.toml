@@ -2,5 +2,15 @@
 name = "gpui-kit-skeuomorph"
 version = "0.1.0"
 edition = "2024"
+description = "GPUI Kit 的拟物样式规格层：渐变描边、双层边框与进度条的色值推导与尺寸口径"
+repository = "https://github.com/lance-kanglu/gpui-kit-skeuomorph"
 
 [dependencies]
+gpui-kit = "0.7.3"
+
+# GPUI 全链路很重：依赖用 O2 编译一次，本 crate 保持 O1，兼顾编译速度与运行流畅度。
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
