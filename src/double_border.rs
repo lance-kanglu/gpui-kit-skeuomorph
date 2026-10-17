@@ -1,7 +1,7 @@
 //! 双层边框输入框：外层四边 1px + 内层上下各 1px (下边取填充色)。
 //!
-//! 四道边框各 1px，浅色与深色各一套固定色值；常态与禁用各一套。聚焦不改这些边框的
-//! 颜色，只在外面多一圈默认聚焦环。
+//! 四道边框各 1px，连同填充与文字都是固定色值，浅色与深色各一套；常态与禁用各一套。
+//! 聚焦不改这些颜色，只在外面多一圈默认聚焦环。
 
 use gpui_kit::*;
 
@@ -16,29 +16,34 @@ pub struct DoubleBorderSpec {
     pub inner: Hsla,
     /// 内层下边：与填充同色，见 [`DoubleBorderSpec::normal`] 的分层说明。
     pub inner_bottom: Hsla,
-    /// 填充：常态取调用方给的输入框底色，禁用浅 `#fbfbfb` / 深 `#191919`。
+    /// 填充：常态浅 `#ffffff` / 深 `#151515`，禁用浅 `#fbfbfb` / 深 `#191919`。
     pub fill: Hsla,
     /// 文字色：常态浅 `#333333` / 深 `#fafafa`，禁用浅 `#a1a1a1` / 深 `#595959`。
     pub foreground: Hsla,
 }
 
 impl DoubleBorderSpec {
-    /// 常态：四道边框与文字是固定规格色，填充由调用方给 (通常是 `cx.theme().input_background()`)。
+    /// 常态：四道边框、填充与文字都是固定规格色。
+    ///
+    /// 填充固定为浅 `#ffffff` / 深 `#151515`，不取主题的 `input_background()` —— 那个令牌
+    /// 在浅色下就是 `background`、深色下是「输入框边框色 @ 30% 不透明度」，会跟着主题跑
+    /// (挂着 Mica 时 `background` 被改成全透明，填充跟着一起变透明)。这里是拟物规格，
+    /// 填充与四道边框、文字同一个口径：写死，不随主题与系统材质变化。
     ///
     /// 下内边框直接取填充色 —— 这样内层那道 1px 在浅色下就是 `#ffffff`、深色下
     /// `#151515`，看起来是「填充色往上收了一道边」，不会多出一条深色横线。
-    pub fn normal(dark: bool, fill: Hsla) -> Self {
-        let (outer, focus_outer, inner, foreground): (u32, u32, u32, u32) = if dark {
-            (0x5d5d5d, 0x737373, 0x252525, 0xfafafa)
+    pub fn normal(dark: bool) -> Self {
+        let (outer, focus_outer, inner, fill, foreground): (u32, u32, u32, u32, u32) = if dark {
+            (0x5d5d5d, 0x737373, 0x252525, 0x151515, 0xfafafa)
         } else {
-            (0xbbbbbb, 0xa3a3a3, 0xededed, 0x333333)
+            (0xbbbbbb, 0xa3a3a3, 0xededed, 0xffffff, 0x333333)
         };
         Self {
             outer: rgb(outer).into(),
             focus_outer: rgb(focus_outer).into(),
             inner: rgb(inner).into(),
-            inner_bottom: fill,
-            fill,
+            inner_bottom: rgb(fill).into(),
+            fill: rgb(fill).into(),
             foreground: rgb(foreground).into(),
         }
     }

@@ -103,6 +103,57 @@ fn double_border_height_keeps_rows_aligned() {
 }
 
 #[test]
+fn double_border_spec_colors_are_fixed() {
+    let light = DoubleBorderSpec::normal(false);
+    assert_eq!(to_hex(light.outer), 0xbbbbbb);
+    assert_eq!(to_hex(light.focus_outer), 0xa3a3a3);
+    assert_eq!(to_hex(light.inner), 0xededed);
+    assert_eq!(to_hex(light.fill), 0xffffff);
+    assert_eq!(to_hex(light.inner_bottom), 0xffffff);
+    assert_eq!(to_hex(light.foreground), 0x333333);
+    // 填充是实色：不取主题 `input_background()`，深色那个令牌带 30% 透明度。
+    assert_eq!(light.fill.a, 1.);
+
+    let dark = DoubleBorderSpec::normal(true);
+    assert_eq!(to_hex(dark.outer), 0x5d5d5d);
+    assert_eq!(to_hex(dark.focus_outer), 0x737373);
+    assert_eq!(to_hex(dark.inner), 0x252525);
+    assert_eq!(to_hex(dark.fill), 0x151515);
+    assert_eq!(to_hex(dark.inner_bottom), 0x151515);
+    assert_eq!(to_hex(dark.foreground), 0xfafafa);
+    assert_eq!(dark.fill.a, 1.);
+}
+
+#[test]
+fn double_border_inner_bottom_follows_the_fill() {
+    let disabled_light = DoubleBorderSpec::disabled(false);
+    assert_eq!(to_hex(disabled_light.outer), 0xebebeb);
+    assert_eq!(to_hex(disabled_light.inner), 0xfbfbfb);
+    assert_eq!(to_hex(disabled_light.fill), 0xfbfbfb);
+    assert_eq!(to_hex(disabled_light.foreground), 0xa1a1a1);
+
+    let disabled_dark = DoubleBorderSpec::disabled(true);
+    assert_eq!(to_hex(disabled_dark.outer), 0x232323);
+    assert_eq!(to_hex(disabled_dark.inner), 0x191919);
+    assert_eq!(to_hex(disabled_dark.fill), 0x191919);
+    assert_eq!(to_hex(disabled_dark.foreground), 0x595959);
+
+    for spec in [
+        DoubleBorderSpec::normal(false),
+        DoubleBorderSpec::normal(true),
+        disabled_light,
+        disabled_dark,
+    ] {
+        // 内层下边永远跟着填充走，两者不会各自漂移。
+        assert_eq!(spec.inner_bottom, spec.fill);
+    }
+    // 禁用态不能聚焦，外框两色取同一个值。
+    for spec in [disabled_light, disabled_dark] {
+        assert_eq!(spec.outer_for(true), spec.outer_for(false));
+    }
+}
+
+#[test]
 fn segment_geometry_matches_the_button_sizes() {
     assert_eq!(segment_geometry(Size::XSmall), (px(20.), px(4.)));
     assert_eq!(segment_geometry(Size::Small), (px(24.), px(8.)));
