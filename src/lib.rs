@@ -13,6 +13,7 @@
 //! | [`interaction`] | 交互状态与外壳 | 按下 / 悬停 / 聚焦状态实体 + 渐变描边外壳 |
 //! | [`segmented`] | 分段控件 | 整组共用一圈描边，选中 / 按下 / 焦点自记 |
 //! | [`select`] | 渐变描边下拉菜单 | 触发控件同按钮，菜单与控件等宽对齐 |
+//! | [`widgets`] | 逐实例组件 | 每枚控件一个视图实体，不需要 key，宿主 `cx.new` 即可 |
 //!
 //! 另有两个公共件：[`color`] 是色值换算，[`geometry`] 是描边宽度、聚焦环与尺寸口径。
 //!
@@ -32,6 +33,7 @@ pub mod interaction;
 pub mod progress;
 pub mod segmented;
 pub mod select;
+pub mod widgets;
 
 pub use color::{brightness, foreground_on, mix, relative_luminance, to_hex, undim_text};
 pub use double_border::DoubleBorderSpec;
@@ -50,3 +52,4 @@ pub use progress::{
 };
 pub use segmented::{SegmentedState, gradient_segmented};
 pub use select::{GradientSelectState, gradient_select};
+pub use widgets::{GradientButton, GradientButtonKind, GradientSegmented, GradientSelect};

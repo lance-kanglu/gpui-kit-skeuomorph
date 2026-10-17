@@ -1,0 +1,132 @@
+//! 组件层的行为测试：在无头窗口里真实派发点击，确认回调与选中状态都动。
+//!
+//! 这里只断言「事件真的走通了」，不核对像素 —— 外观由 demo 的逐页抓图负责。
+
+use gpui_kit::base::Root;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext,
+    Window, WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
+};
+use gpui_kit_skeuomorph::{GradientButton, GradientSegmented};
+use std::cell::Cell;
+use std::rc::Rc;
+
+fn open<V: Render>(
+    cx: &mut TestAppContext,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> (WindowHandle<Root>, Entity<V>) {
+    cx.update(|cx| {
+        let (window, content) = gpui_kit::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::maximized(None, cx))),
+                ..Default::default()
+            },
+            cx,
+            build,
+        )
+        .expect("open test window");
+        (window.downcast::<Root>().expect("Base Root"), content)
+    })
+}
+
+struct ButtonHarness {
+    button: Entity<GradientButton>,
+    clicks: Rc<Cell<usize>>,
+}
+
+impl Render for ButtonHarness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.button.clone())
+    }
+}
+
+fn button_harness(
+    cx: &mut TestAppContext,
+    disabled: bool,
+) -> (WindowHandle<Root>, Entity<ButtonHarness>) {
+    cx.update(gpui_kit::init);
+    let clicks = Rc::new(Cell::new(0));
+    let counter = clicks.clone();
+    open(cx, move |_window, cx| {
+        let button = cx.new(|_| {
+            let clicks = counter.clone();
+            GradientButton::new()
+                .label("点我")
+                .disabled(disabled)
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+        });
+        cx.new(|_| ButtonHarness {
+            button,
+            clicks: clicks.clone(),
+        })
+    })
+}
+
+#[gpui_kit::test]
+fn gradient_button_fires_its_click_callback(cx: &mut TestAppContext) {
+    let (handle, content) = button_harness(cx, false);
+    let button_id = cx.update(|app| content.read(app).button.entity_id());
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(ElementId::View(button_id), cx);
+    })
+    .unwrap();
+    assert_eq!(cx.update(|app| content.read(app).clicks.get()), 1);
+}
+
+#[gpui_kit::test]
+fn disabled_gradient_button_ignores_clicks(cx: &mut TestAppContext) {
+    let (handle, content) = button_harness(cx, true);
+    let button_id = cx.update(|app| content.read(app).button.entity_id());
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(ElementId::View(button_id), cx);
+    })
+    .unwrap();
+    assert_eq!(cx.update(|app| content.read(app).clicks.get()), 0);
+}
+
+#[gpui_kit::test]
+fn gradient_segmented_tracks_the_clicked_segment(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| GradientSegmented::new(cx, ["甲", "乙", "丙"]).selected(0))
+    });
+    let segment_id = cx.update(|_app| {
+        let view_element = ElementId::View(view.entity_id());
+        // 与组件里的 `child_id` 同源：父 id 的 Display 拼上名字。
+        ElementId::Name(format!("{view_element}-segment-2").into())
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(segment_id, cx);
+    })
+    .unwrap();
+    let selected = cx.update(|app| view.read(app).selected_index());
+    assert_eq!(selected, 2);
+}
+
+#[gpui_kit::test]
+fn gradient_segmented_ignores_clicks_when_disabled(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| {
+            GradientSegmented::new(cx, ["甲", "乙", "丙"])
+                .selected(0)
+                .disabled(true)
+        })
+    });
+    let segment_id = cx.update(|_app| {
+        let view_element = ElementId::View(view.entity_id());
+        // 与组件里的 `child_id` 同源：父 id 的 Display 拼上名字。
+        ElementId::Name(format!("{view_element}-segment-2").into())
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(segment_id, cx);
+    })
+    .unwrap();
+    let selected = cx.update(|app| view.read(app).selected_index());
+    assert_eq!(selected, 0);
+}

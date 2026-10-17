@@ -2,12 +2,21 @@
 name = "gpui-kit-skeuomorph"
 version = "0.1.0"
 edition = "2024"
-description = "GPUI Kit 的拟物样式规格层：渐变描边、双层边框与进度条的色值推导与尺寸口径"
+description = "GPUI Kit 的拟物样式与组件层：规格、交互状态与逐实例控件 (按钮 / 分段控件 / 下拉菜单)"
 repository = "https://github.com/lance-kanglu/gpui-kit-skeuomorph"
 license = "MIT"
 
 [dependencies]
 gpui-kit = "0.7.3"
+
+[dev-dependencies]
+# 无头窗口 + 事件派发：组件层的行为测试要用。
+gpui-kit = { version = "0.7.3", features = ["test-support"] }
+
+# 只为解析 graph：test-support 会把两个 macOS 后端一起带进解析，它们对 cocoa 的
+# 版本要求一个 `^0.26.0`、一个 `=0.26.0`，锁到后者两者都能接受。Windows 上不编译。
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+cocoa = "=0.26.0"
 
 # GPUI 全链路很重：依赖用 O2 编译一次，本 crate 保持 O1，兼顾编译速度与运行流畅度。
 [profile.dev]

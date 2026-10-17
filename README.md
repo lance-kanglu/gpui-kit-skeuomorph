@@ -1,6 +1,6 @@
 # gpui-kit-skeuomorph
 
-GPUI Kit 的拟物样式层：**规格** (色值推导、尺寸口径与几何常量) 与**控件件** (把按下 / 悬停搬出宿主视图的状态实体与成品控件) 分作两层，展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
+GPUI Kit 的拟物样式层，分三层：**规格** (色值推导、尺寸口径与几何常量)、**状态** (把按下 / 悬停 / 聚焦搬出宿主视图的状态实体)，以及**组件** (每枚控件一个视图实体、不需要 key)。展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
 
 > 当前版本：**v0.1** (版本号以 `Cargo.toml` 为准)
 
@@ -54,10 +54,36 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `interaction` | `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` | 按下 / 悬停 / 聚焦状态实体与渐变描边外壳 |
 | `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
 | `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
+| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` | 逐实例组件：状态在组件里，不需要 key |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` | 色值换算与对比度选色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
 
-### 示例
+### 组件层 (推荐)
+
+每枚控件一个视图实体，状态在组件自己身上；宿主只需要 `cx.new` 把它建出来、放进元素树。元素 id 取实体 id，所以**不需要 key**。
+
+```rust
+use gpui_kit_skeuomorph::{GradientButton, GradientSegmented, GradientSelect};
+
+let save = cx.new(|_| {
+    GradientButton::new()
+        .primary()
+        .label("保存")
+        .on_click(|_, _, _| { /* ... */ })
+});
+let level = cx.new(|cx| GradientSegmented::new(cx, ["小", "中", "大"]).selected(1));
+let language = cx.new(|_| {
+    GradientSelect::new(px(220.), ["Rust", "Go", "TypeScript"]).placeholder("选择语言")
+});
+
+div().child(save).child(level).child(language)
+```
+
+选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
+
+### 函数式 API
+
+一次渲染里要画几十枚临时控件时 (例如展示页)，逐个建实体反而累赘。这一层是自由函数 + 共享状态实体，按 `key` 区分：
 
 ```rust
 use gpui_kit_skeuomorph::{
@@ -79,7 +105,7 @@ cx.observe(&state, |_, _, cx| cx.notify());
 gradient_shell(&state, "save", ring, false, button, cx);
 ```
 
-> **注意：** 控件件不替宿主决定布局与文案，交互状态则由库持有：宿主在 `Showcase::new` 里建一个状态实体、用 `cx.observe` 订阅它，渲染时把实体传给 `gradient_shell` 即可。同一个实体可以服务一页上的多枚控件，用 `key` 区分。
+> **注意：** 函数式 API 的 `key` 在同一页内必须唯一 (它按字符串记状态)；组件层没有这个约束。两层共用同一套规格，外观逐像素一致。
 
 ## 更新说明
 
@@ -89,4 +115,6 @@ gradient_shell(&state, "save", ring, false, button, cx);
 
 - 四套自创样式规格：渐变描边按钮 (中性 / 主要)、双层边框输入框、进度条与滑块；
 - 交互状态实体与三件控件件：渐变描边外壳、分段控件、渐变描边下拉菜单；
-- 共用的色值换算与几何口径。
+- 组件层：`GradientButton` / `GradientSegmented` / `GradientSelect` 三个逐实例组件，元素 id 取实体 id，不需要 key；
+- 共用的色值换算与几何口径；
+- 6 个状态机单测、12 个规格测试与 4 个无头交互测试 (真实派发点击)。
