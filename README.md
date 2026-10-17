@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分三层：**规格** (色值推导、尺寸口径与几何常量)、**状态** (把按下 / 悬停 / 聚焦搬出宿主视图的状态实体)，以及**组件** (每枚控件一个视图实体、不需要 key)。展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
 
-> 当前版本：**v0.1** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.1.1** (版本号以 `Cargo.toml` 为准)
 
 ## 部署流程
 
@@ -141,6 +141,13 @@ gradient_shell(&state, "save", ring, false, button, cx);
 > **注意：** 函数式 API 的 `key` 在同一页内必须唯一 (它按字符串记状态)；组件层没有这个约束。两层共用同一套规格，外观逐像素一致。
 
 ## 更新说明
+
+### v0.1.1
+
+- 新增 `choice` 规格模块：选择控件 (Checkbox / Switch / RadioGroup) 的色值、几何与 `TextNudge` 光学补偿；色值覆盖常态 / 激活 / 聚焦 / 禁用四态，Switch 滑块复用渐变描边按钮的渐变规格；
+- 新增三枚组件 `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup`：建在 `gpui_base` 的无样式原语上 (选中、键盘、焦点与无障碍由原语提供)，
+  左键只切换不抢焦点，禁用后完全不接事件；每枚控件可用 `.text_nudge(..)` 覆盖文字补偿量；
+- 新增 `nudged_text`：宿主渲染行内小字时用同一个补偿量，与标签落在同一条光学中线上。
 
 ### v0.1
 
