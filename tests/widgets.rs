@@ -5,10 +5,10 @@
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext,
-    Window, WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
+    App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext, Window,
+    WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
 };
-use gpui_kit_skeuomorph::{GradientButton, GradientSegmented};
+use gpui_kit_skeuomorph::{ChoiceCheckbox, ChoiceRadioGroup, GradientButton, GradientSegmented};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -129,4 +129,73 @@ fn gradient_segmented_ignores_clicks_when_disabled(cx: &mut TestAppContext) {
     .unwrap();
     let selected = cx.update(|app| view.read(app).selected_index());
     assert_eq!(selected, 0);
+}
+
+fn choice_id(view: &Entity<impl Render>, name: &str) -> ElementId {
+    let view_element = ElementId::View(view.entity_id());
+    ElementId::Name(format!("{view_element}-{name}").into())
+}
+
+#[gpui_kit::test]
+fn choice_checkbox_toggles_and_reports(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let toggles = Rc::new(Cell::new(0));
+    let counter = toggles.clone();
+    let (handle, view) = open(cx, move |_window, cx| {
+        let counter = counter.clone();
+        cx.new(move |cx| {
+            let counter = counter.clone();
+            ChoiceCheckbox::new(cx)
+                .label("同意服务条款")
+                .on_change(move |checked, _| {
+                    if checked {
+                        counter.set(counter.get() + 1);
+                    }
+                })
+        })
+    });
+
+    let id = choice_id(&view, "control");
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    })
+    .unwrap();
+
+    assert!(cx.update(|app| view.read(app).is_checked()));
+    assert_eq!(cx.update(|_| toggles.get()), 1);
+}
+
+#[gpui_kit::test]
+fn disabled_choice_checkbox_ignores_clicks(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| ChoiceCheckbox::new(cx).label("同意").disabled(true))
+    });
+
+    let id = choice_id(&view, "control");
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    })
+    .unwrap();
+
+    assert!(!cx.update(|app| view.read(app).is_checked()));
+}
+
+#[gpui_kit::test]
+fn choice_radio_group_tracks_the_clicked_option(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| ChoiceRadioGroup::new(cx, ["小", "中", "大"]).selected(0))
+    });
+
+    let id = choice_id(&view, "option-2");
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    })
+    .unwrap();
+
+    assert_eq!(cx.update(|app| view.read(app).selected_index()), Some(2));
 }

@@ -9,6 +9,7 @@
 //! | [`gradient_outline`] | 渐变描边按钮 (中性) | 固定色值，浅色与深色各一套 |
 //! | [`gradient_primary`] | 渐变描边按钮 (主要) | 全部由当前主题色按 brightness 现场推导 |
 //! | [`double_border`] | 双层边框输入框 | 外层四边 1px + 内层上下各 1px |
+//! | [`choice`] | 选择控件 | 未激活固定色、激活取主题色、禁用压一档，含文字光学补偿 |
 //! | [`progress`] | 进度条与滑块 | 槽固定色，进度取主题色 brightness(0.93) |
 //! | [`interaction`] | 交互状态与外壳 | 按下 / 悬停 / 聚焦状态实体 + 渐变描边外壳 |
 //! | [`segmented`] | 分段控件 | 整组共用一圈描边，选中 / 按下 / 焦点自记 |
@@ -24,6 +25,7 @@
 //! assert_eq!(to_hex(spec.fill), 0xfbfbfb);
 //! ```
 
+pub mod choice;
 pub mod color;
 pub mod double_border;
 pub mod geometry;
@@ -35,6 +37,10 @@ pub mod segmented;
 pub mod select;
 pub mod widgets;
 
+pub use choice::{
+    ACTIVE_BRIGHTNESS, BOX, BOX_RADIUS_MAX, ChoiceSpec, DOT, SwitchThumb, THUMB,
+    TRACK_HEIGHT, TRACK_WIDTH, TextNudge,
+};
 pub use color::{brightness, foreground_on, mix, relative_luminance, to_hex, undim_text};
 pub use double_border::DoubleBorderSpec;
 pub use geometry::{
@@ -52,4 +58,7 @@ pub use progress::{
 };
 pub use segmented::{SegmentedState, gradient_segmented};
 pub use select::{GradientSelectState, gradient_select};
-pub use widgets::{GradientButton, GradientButtonKind, GradientSegmented, GradientSelect};
+pub use widgets::{
+    ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, GradientButton, GradientButtonKind,
+    GradientSegmented, GradientSelect, nudged_text,
+};

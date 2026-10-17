@@ -207,3 +207,89 @@ fn select_state_tracks_selection() {
     assert!(!state.clear_selected("lang"));
     assert_eq!(state.selected("lang"), None);
 }
+
+#[test]
+fn choice_spec_covers_the_light_and_dark_states() {
+    let primary: Hsla = rgb(0x0078d4).into();
+    let light = ChoiceSpec::new(false, primary, rgb(0xa3a3a3).into());
+    assert_eq!(to_hex(light.fill), 0xffffff);
+    assert_eq!(to_hex(light.border), 0xcccccc);
+    assert_eq!(to_hex(light.active), 0x0070c5);
+    assert_eq!(to_hex(light.symbol), 0xffffff);
+    assert_eq!(to_hex(light.disabled_fill), 0xe5e5e5);
+    assert_eq!(to_hex(light.disabled_border), 0xcccccc);
+    assert_eq!(to_hex(light.disabled_foreground), 0xa1a1a1);
+    assert_eq!(to_hex(light.disabled_active), 0x8eb8d9);
+    assert_eq!(to_hex(light.disabled_symbol), 0xe6e6e6);
+
+    let dark = ChoiceSpec::new(true, primary, rgb(0x737373).into());
+    assert_eq!(to_hex(dark.fill), 0x151515);
+    assert_eq!(to_hex(dark.border), 0x5d5d5d);
+    assert_eq!(to_hex(dark.disabled_fill), 0x191919);
+    assert_eq!(to_hex(dark.disabled_border), 0x353535);
+    assert_eq!(to_hex(dark.disabled_foreground), 0x595959);
+    assert_eq!(to_hex(dark.disabled_active), 0x0f3a5a);
+    assert_eq!(to_hex(dark.disabled_symbol), 0xe6e6e6);
+
+    // 聚焦环取主题 ring 的 50% 透明度。
+    assert_eq!(light.ring.a, 0.5);
+}
+
+#[test]
+fn choice_state_picks_the_matching_pair() {
+    let spec = ChoiceSpec::new(false, rgb(0x0078d4).into(), rgb(0xa3a3a3).into());
+    assert_eq!(spec.current(false, false), (spec.fill, spec.border));
+    assert_eq!(spec.current(true, false), (spec.active, spec.active));
+    assert_eq!(
+        spec.current(false, true),
+        (spec.disabled_fill, spec.disabled_border)
+    );
+    assert_eq!(
+        spec.current(true, true),
+        (spec.disabled_active, spec.disabled_active)
+    );
+    assert_eq!(spec.symbol_for(false), spec.symbol);
+    assert_eq!(spec.symbol_for(true), spec.disabled_symbol);
+}
+
+#[test]
+fn choice_thumb_switches_between_gradient_and_flat() {
+    let primary: Hsla = rgb(0x0078d4).into();
+    let light = ChoiceSpec::new(false, primary, rgb(0xa3a3a3).into());
+    let dark = ChoiceSpec::new(true, primary, rgb(0x737373).into());
+
+    // 常态：渐变描边按钮 (默认) 的两端色与填充。
+    let light_thumb = light.thumb(false, false, false);
+    assert_eq!(to_hex(light_thumb.ring_bottom), 0xcccccc);
+    assert_eq!(to_hex(light_thumb.ring_top), 0xe5e5e5);
+    assert_eq!(to_hex(light_thumb.fill), 0xfbfbfb);
+
+    let dark_thumb = dark.thumb(true, true, false);
+    assert_eq!(to_hex(dark_thumb.ring_bottom), 0x303030);
+    assert_eq!(to_hex(dark_thumb.ring_top), 0x353535);
+    assert_eq!(to_hex(dark_thumb.fill), 0x2d2d2d);
+
+    // 禁用：两端同色、不再渐变；深色未激活抬到 #353535，已激活仍是 #232323。
+    let light_off = light.thumb(false, false, true);
+    assert_eq!(to_hex(light_off.ring_bottom), 0xebebeb);
+    assert_eq!(to_hex(light_off.ring_top), 0xebebeb);
+    assert_eq!(to_hex(light_off.fill), 0xfbfbfb);
+
+    let dark_off = dark.thumb(true, false, true);
+    assert_eq!(to_hex(dark_off.ring_bottom), 0x353535);
+    assert_eq!(to_hex(dark_off.ring_top), 0x353535);
+    assert_eq!(to_hex(dark_off.fill), 0x191919);
+
+    let dark_on = dark.thumb(true, true, true);
+    assert_eq!(to_hex(dark_on.ring_bottom), 0x232323);
+    assert_eq!(to_hex(dark_on.ring_top), 0x232323);
+    assert_eq!(to_hex(dark_on.fill), 0x191919);
+}
+
+#[test]
+fn text_nudge_defaults_to_the_measured_offsets() {
+    // 200% 缩放下实测：14px 标签差 1 物理像素、12px 小字差 2 物理像素。
+    let nudge = TextNudge::default();
+    assert_eq!(nudge.label, px(0.5));
+    assert_eq!(nudge.small, px(1.));
+}

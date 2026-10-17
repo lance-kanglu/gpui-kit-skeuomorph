@@ -50,11 +50,12 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `gradient_outline` | `GradientOutlineSpec` | 中性渐变描边按钮，浅色与深色各一套固定色值 |
 | `gradient_primary` | `GradientPrimarySpec` | 主要款，全部由当前主题色按 brightness 推导 |
 | `double_border` | `DoubleBorderSpec` | 双层边框输入框的四道边框、填充与文字色 |
+| `choice` | `ChoiceSpec` / `TextNudge` | 勾选框、开关与单选组的色值、几何与文字光学补偿 |
 | `progress` | `track_color` / `fill_color` / `disabled_fill` | 进度条与滑块的槽色、进度色与禁用档 |
 | `interaction` | `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` | 按下 / 悬停 / 聚焦状态实体与渐变描边外壳 |
 | `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
 | `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
-| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` | 逐实例组件：状态在组件里，不需要 key |
+| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` | 色值换算与对比度选色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
 
@@ -63,7 +64,10 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 每枚控件一个视图实体，状态在组件自己身上；宿主只需要 `cx.new` 把它建出来、放进元素树。元素 id 取实体 id，所以**不需要 key**。
 
 ```rust
-use gpui_kit_skeuomorph::{GradientButton, GradientSegmented, GradientSelect};
+use gpui_kit_skeuomorph::{
+    ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, GradientButton, GradientSegmented,
+    GradientSelect,
+};
 
 let save = cx.new(|_| {
     GradientButton::new()
@@ -76,10 +80,39 @@ let language = cx.new(|_| {
     GradientSelect::new(px(220.), ["Rust", "Go", "TypeScript"]).placeholder("选择语言")
 });
 
-div().child(save).child(level).child(language)
+// 选择控件：状态在组件里，左键只切换、不抢焦点 (聚焦用 Tab 或右键)
+let notify = cx.new(|cx| ChoiceSwitch::new(cx).label("开启通知"));
+let agree = cx.new(|cx| ChoiceCheckbox::new(cx).label("同意服务条款").checked(true));
+let size = cx.new(|cx| ChoiceRadioGroup::new(cx, ["小", "中", "大"]).selected(1));
+
+div()
+    .child(save)
+    .child(level)
+    .child(language)
+    .child(notify)
+    .child(agree)
+    .child(size)
 ```
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
+
+### 文字光学补偿
+
+`items_center` 居中的是文字的**行盒**，不是墨迹；CJK 字形没有西文那样的降部，墨迹在行盒里天然偏下 —— 200% 缩放下实测 14px 标签低 1 个物理像素 (0.5 逻辑像素)、12px 行内小字低 2 个物理像素 (1 逻辑像素)。不补的话，勾选框 / 开关右边的标签看着会「矮半格」，同一行里的小字读数还要更明显。
+
+选择控件默认按这两个实测值把行盒抬回来 (`TextNudge::default()`，`relative().top(-nudge)`)，只改绘制位置：行高、点击区域与聚焦环都不动。换掉主题字体后墨迹的相对位置会变，这时覆盖它 —— 宿主的行内小字要用同一个量，才能和标签落在同一条中线上：
+
+```rust
+use gpui_kit_skeuomorph::{ChoiceCheckbox, TextNudge, nudged_text};
+
+let nudge = TextNudge { label: px(1.), small: px(1.5) };
+let agree = cx.new(|cx| {
+    ChoiceCheckbox::new(cx)
+        .label("同意服务条款")
+        .text_nudge(nudge)
+});
+let readout = nudged_text("当前：已勾选", nudge.small);
+```
 
 ### 函数式 API
 

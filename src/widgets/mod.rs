@@ -8,12 +8,15 @@
 //! | [`GradientButton`] | 渐变描边按钮 (中性 / 主要) |
 //! | [`GradientSegmented`] | 分段控件 |
 //! | [`GradientSelect`] | 渐变描边下拉菜单 |
+//! | [`ChoiceCheckbox`] / [`ChoiceSwitch`] / [`ChoiceRadioGroup`] | 选择控件 (自创勾选框 / 开关 / 单选组) |
 
 pub mod button;
+pub mod choice;
 pub mod segmented;
 pub mod select;
 
 pub use button::{GradientButton, GradientButtonKind};
+pub use choice::{ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, nudged_text};
 pub use segmented::GradientSegmented;
 pub use select::GradientSelect;
 
