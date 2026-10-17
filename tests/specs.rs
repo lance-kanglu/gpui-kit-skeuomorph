@@ -144,3 +144,15 @@ fn undim_text_lands_on_the_spec_color_after_dim() {
     // 组件把源色压半后落在 0.5 * 源色 + 0.5 * 填充，正好等于规格色。
     assert_eq!(to_hex(mix(source, fill, 0.5)), to_hex(target));
 }
+
+#[test]
+fn select_state_tracks_selection() {
+    let mut state = GradientSelectState::new();
+    assert_eq!(state.selected("lang"), None);
+    state.set_selected("lang", 3);
+    assert_eq!(state.selected("lang"), Some(3));
+    // 清掉之后回到 placeholder。
+    assert!(state.clear_selected("lang"));
+    assert!(!state.clear_selected("lang"));
+    assert_eq!(state.selected("lang"), None);
+}

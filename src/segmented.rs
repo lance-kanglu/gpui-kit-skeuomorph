@@ -281,3 +281,36 @@ pub fn gradient_segmented(
         )
         .into_any_element()
 }
+
+#[cfg(test)]
+mod tests {
+    // 不用 `use super::*`：父模块的 `use gpui_kit::*` 会把 GPUI 的 `#[test]` 属性宏
+    // 一起带进来，与内置 `#[test]` 撞名后递归展开。
+    use crate::segmented::SegmentedState;
+
+    #[test]
+    fn selection_defaults_to_the_first_segment() {
+        let mut state = SegmentedState::new();
+        assert_eq!(state.selected("group"), 0);
+        state.set_selected("group", 2);
+        assert_eq!(state.selected("group"), 2);
+        // 不同的组互不影响。
+        assert_eq!(state.selected("other"), 0);
+    }
+
+    #[test]
+    fn press_only_reacts_to_changes() {
+        let mut state = SegmentedState::new();
+        assert!(state.press("group", 1));
+        assert!(!state.press("group", 1));
+        assert_eq!(state.pressed("group"), Some(1));
+
+        // 松开别的段不影响当前按下段。
+        assert!(!state.release("group", 2));
+        assert_eq!(state.pressed("group"), Some(1));
+
+        assert!(state.release("group", 1));
+        assert_eq!(state.pressed("group"), None);
+        assert!(!state.release("group", 1));
+    }
+}

@@ -1,20 +1,20 @@
-//! GPUI Kit 拟物样式的规格层。
+//! GPUI Kit 的拟物样式层。
 //!
-//! 本 crate 只放「样式规格」：颜色推导、尺寸口径与几何常量，全部是纯数据与纯函数 ——
-//! 不碰 `Context`、不持有交互状态、不决定控件怎么画。展示与逐像素验证留在
-//! `gpui-kit-demo` 里，消费方拿到规格之后自行决定怎么落到元素树上。
+//! 分成两层：**规格**是纯数据与纯函数 (颜色推导、尺寸口径、几何常量)，不碰 `Context`；
+//! **控件件**把按下 / 悬停这类运行时状态搬出宿主视图，宿主只订阅状态实体来重绘。
+//! 展示与逐像素验证留在 `gpui-kit-demo` 里。
 //!
-//! 目前收录四套自创样式：
-//!
-//! | 模块 | 样式 | 一句话 |
+//! | 模块 | 内容 | 一句话 |
 //! | --- | --- | --- |
 //! | [`gradient_outline`] | 渐变描边按钮 (中性) | 固定色值，浅色与深色各一套 |
 //! | [`gradient_primary`] | 渐变描边按钮 (主要) | 全部由当前主题色按 brightness 现场推导 |
 //! | [`double_border`] | 双层边框输入框 | 外层四边 1px + 内层上下各 1px |
 //! | [`progress`] | 进度条与滑块 | 槽固定色，进度取主题色 brightness(0.93) |
+//! | [`interaction`] | 交互状态与外壳 | 按下 / 悬停状态实体 + 渐变描边外壳 |
+//! | [`segmented`] | 分段控件 | 整组共用一圈描边，选中 / 按下 / 焦点自记 |
+//! | [`select`] | 渐变描边下拉菜单 | 触发控件同按钮，菜单与控件等宽对齐 |
 //!
-//! 另有三个公共件：[`color`] 是色值换算，[`geometry`] 是描边宽度、聚焦环与尺寸口径，
-//! [`interaction`] 提供把按下 / 悬停搬出宿主视图的状态实体与渐变描边外壳。
+//! 另有两个公共件：[`color`] 是色值换算，[`geometry`] 是描边宽度、聚焦环与尺寸口径。
 //!
 //! ```
 //! use gpui_kit_skeuomorph::{GradientOutlineSpec, to_hex};
@@ -31,6 +31,7 @@ pub mod gradient_primary;
 pub mod interaction;
 pub mod progress;
 pub mod segmented;
+pub mod select;
 
 pub use color::{brightness, foreground_on, mix, relative_luminance, to_hex, undim_text};
 pub use double_border::DoubleBorderSpec;
@@ -46,3 +47,4 @@ pub use progress::{
     fill_color, track_color,
 };
 pub use segmented::{SegmentedState, gradient_segmented};
+pub use select::{GradientSelectState, gradient_select};
