@@ -30,6 +30,7 @@ pub mod gradient_outline;
 pub mod gradient_primary;
 pub mod interaction;
 pub mod progress;
+pub mod segmented;
 
 pub use color::{brightness, foreground_on, mix, relative_luminance, to_hex, undim_text};
 pub use double_border::DoubleBorderSpec;
@@ -44,3 +45,4 @@ pub use progress::{
     BAR_HEIGHT, DISABLED_MIX, FILL_BRIGHTNESS, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill,
     fill_color, track_color,
 };
+pub use segmented::{SegmentedState, gradient_segmented};
