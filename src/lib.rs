@@ -10,7 +10,7 @@
 //! | [`gradient_primary`] | 渐变描边按钮 (主要) | 全部由当前主题色按 brightness 现场推导 |
 //! | [`double_border`] | 双层边框输入框 | 外层四边 1px + 内层上下各 1px |
 //! | [`progress`] | 进度条与滑块 | 槽固定色，进度取主题色 brightness(0.93) |
-//! | [`interaction`] | 交互状态与外壳 | 按下 / 悬停状态实体 + 渐变描边外壳 |
+//! | [`interaction`] | 交互状态与外壳 | 按下 / 悬停 / 聚焦状态实体 + 渐变描边外壳 |
 //! | [`segmented`] | 分段控件 | 整组共用一圈描边，选中 / 按下 / 焦点自记 |
 //! | [`select`] | 渐变描边下拉菜单 | 触发控件同按钮，菜单与控件等宽对齐 |
 //!
@@ -41,7 +41,9 @@ pub use geometry::{
 };
 pub use gradient_outline::GradientOutlineSpec;
 pub use gradient_primary::GradientPrimarySpec;
-pub use interaction::{GradientButtonState, gradient_shell};
+pub use interaction::{
+    FocusState, GradientButtonState, HoverState, gradient_shell, track_focus,
+};
 pub use progress::{
     BAR_HEIGHT, DISABLED_MIX, FILL_BRIGHTNESS, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill,
     fill_color, track_color,

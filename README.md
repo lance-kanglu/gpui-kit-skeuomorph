@@ -51,7 +51,7 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `gradient_primary` | `GradientPrimarySpec` | 主要款，全部由当前主题色按 brightness 推导 |
 | `double_border` | `DoubleBorderSpec` | 双层边框输入框的四道边框与文字色 |
 | `progress` | `track_color` / `fill_color` / `disabled_fill` | 进度条与滑块的槽色、进度色与禁用档 |
-| `interaction` | `GradientButtonState` / `gradient_shell` | 按下 / 悬停状态实体与渐变描边外壳 |
+| `interaction` | `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` | 按下 / 悬停 / 聚焦状态实体与渐变描边外壳 |
 | `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
 | `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` | 色值换算与对比度选色 |

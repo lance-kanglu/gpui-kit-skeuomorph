@@ -1,14 +1,15 @@
-//! 交互状态实体：把「按下 / 悬停」从宿主视图搬到控件自己身上。
+//! 交互状态实体：把「按下 / 悬停 / 聚焦」从宿主视图搬到控件自己身上。
 //!
 //! 渐变描边控件的外观由规格决定，但「此刻有没有被按住、有没有被悬停」是运行时状态。
 //! 这些状态曾经散在宿主视图里、按字符串 key 记账，控件因此离不开宿主；本模块把它收进
 //! 一个独立实体，[`gradient_shell`] 只依赖这个实体，宿主只需在它变化时重绘。
 
 use crate::geometry::RING_WIDTH;
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::{ActiveTheme as _, input::InputEvent};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::collections::HashSet;
+use std::hash::Hash;
 
 /// 渐变描边控件的交互状态：哪一枚正被按下、哪几枚正被悬停。
 ///
@@ -147,11 +148,122 @@ pub fn gradient_shell(
         .child(inner)
 }
 
+/// 聚焦状态：哪一枚控件正持有焦点。
+///
+/// 失焦只清掉自己的 key：指针在两枚输入框之间点击时，新控件的 Focus 可能先于旧控件的
+/// Blur 到达，单值状态若被后到的 Blur 无条件清空，新焦点就会丢色。
+#[derive(Default)]
+pub struct FocusState {
+    focused: Option<&'static str>,
+}
+
+impl FocusState {
+    /// 新建一份空状态。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 这一枚此刻是否持有焦点。
+    pub fn is_focused(&self, key: &'static str) -> bool {
+        self.focused == Some(key)
+    }
+
+    fn focus(&mut self, key: &'static str) -> bool {
+        if self.focused == Some(key) {
+            false
+        } else {
+            self.focused = Some(key);
+            true
+        }
+    }
+
+    fn blur(&mut self, key: &'static str) -> bool {
+        if self.focused == Some(key) {
+            self.focused = None;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// 订阅一个输入状态的聚焦 / 失焦，把结果记进聚焦状态实体。
+///
+/// 返回的 `Subscription` 要交给宿主存活 (通常存进 `_subscriptions`)，丢掉就立刻取消订阅。
+pub fn track_focus<T, H>(
+    focus: &Entity<FocusState>,
+    key: &'static str,
+    input: &Entity<T>,
+    cx: &mut Context<H>,
+) -> Subscription
+where
+    T: EventEmitter<InputEvent> + 'static,
+    H: 'static,
+{
+    let weak = focus.downgrade();
+    cx.subscribe(input, move |_, _, event: &InputEvent, cx| {
+        weak.update(cx, |state, cx| {
+            let changed = match event {
+                InputEvent::Focus => state.focus(key),
+                InputEvent::Blur => state.blur(key),
+                _ => false,
+            };
+            if changed {
+                cx.notify();
+            }
+        })
+        .ok();
+    })
+}
+
+/// 悬停状态：记录哪些键正被悬停。
+///
+/// 键可以是任意可比较的值 —— 滑块圆头用 `(控件 key, 是否左端)`，同一根滑块的两个圆头
+/// 才能各自独立地亮环。
+pub struct HoverState<K> {
+    hovered: HashSet<K>,
+}
+
+impl<K> Default for HoverState<K> {
+    fn default() -> Self {
+        Self {
+            hovered: HashSet::new(),
+        }
+    }
+}
+
+impl<K> HoverState<K> {
+    /// 新建一份空状态。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 这个键此刻是否被悬停。
+    pub fn is_hovered(&self, key: &K) -> bool
+    where
+        K: Eq + Hash,
+    {
+        self.hovered.contains(key)
+    }
+
+    /// 设置悬停状态；只有真的变了才返回 `true`。
+    pub fn set(&mut self, key: K, hovered: bool) -> bool
+    where
+        K: Eq + Hash,
+    {
+        if hovered {
+            self.hovered.insert(key)
+        } else {
+            self.hovered.remove(&key)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     // 不用 `use super::*`：父模块的 `use gpui_kit::*` 会把 GPUI 的 `#[test]` 属性宏
     // 一起带进来，与内置 `#[test]` 撞名后递归展开。
-    use crate::GradientButtonState;
+    use crate::{FocusState, GradientButtonState, HoverState};
 
     #[test]
     fn press_and_release_only_react_to_changes() {
@@ -187,5 +299,36 @@ mod tests {
         assert!(state.set_hovered("a", false));
         assert!(!state.is_hovered("a"));
         assert!(state.is_hovered("b"));
+    }
+
+    #[test]
+    fn focus_ignores_blur_from_another_control() {
+        let mut state = FocusState::new();
+        assert!(state.focus("a"));
+        assert!(state.is_focused("a"));
+        assert!(!state.focus("a"));
+
+        // 新控件的 Focus 先到、旧控件的 Blur 后到：后到的 Blur 不能把新焦点清掉。
+        assert!(state.focus("b"));
+        assert!(!state.blur("a"));
+        assert!(state.is_focused("b"));
+
+        assert!(state.blur("b"));
+        assert!(!state.is_focused("b"));
+    }
+
+    #[test]
+    fn hover_state_keys_are_independent() {
+        let mut state = HoverState::<(&'static str, bool)>::new();
+        assert!(state.set(("slider", true), true));
+        assert!(!state.set(("slider", true), true));
+        assert!(state.set(("slider", false), true));
+        // 同一根滑块的两个圆头各自独立。
+        assert!(state.is_hovered(&("slider", true)));
+        assert!(state.is_hovered(&("slider", false)));
+
+        assert!(state.set(("slider", true), false));
+        assert!(!state.is_hovered(&("slider", true)));
+        assert!(state.is_hovered(&("slider", false)));
     }
 }
