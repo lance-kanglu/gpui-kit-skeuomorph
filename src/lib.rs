@@ -13,8 +13,8 @@
 //! | [`double_border`] | 双层边框输入框 | 外层四边 1px + 内层上下各 1px |
 //! | [`progress`] | 进度条与滑块 | 槽固定色，进度取主题色 brightness(0.93) |
 //!
-//! 另有两组横跨全部样式的公共件：[`color`] 是色值换算，[`geometry`] 是描边宽度、
-//! 聚焦环与尺寸口径。
+//! 另有三个公共件：[`color`] 是色值换算，[`geometry`] 是描边宽度、聚焦环与尺寸口径，
+//! [`interaction`] 提供把按下 / 悬停搬出宿主视图的状态实体与渐变描边外壳。
 //!
 //! ```
 //! use gpui_kit_skeuomorph::{GradientOutlineSpec, to_hex};
@@ -28,6 +28,7 @@ pub mod double_border;
 pub mod geometry;
 pub mod gradient_outline;
 pub mod gradient_primary;
+pub mod interaction;
 pub mod progress;
 
 pub use color::{brightness, foreground_on, mix, relative_luminance, to_hex, undim_text};
@@ -38,6 +39,7 @@ pub use geometry::{
 };
 pub use gradient_outline::GradientOutlineSpec;
 pub use gradient_primary::GradientPrimarySpec;
+pub use interaction::{GradientButtonState, gradient_shell};
 pub use progress::{
     BAR_HEIGHT, DISABLED_MIX, FILL_BRIGHTNESS, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill,
     fill_color, track_color,
