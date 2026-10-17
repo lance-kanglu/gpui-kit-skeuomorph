@@ -3,12 +3,15 @@
 //! 这里只断言「事件真的走通了」，不核对像素 —— 外观由 demo 的逐页抓图负责。
 
 use gpui_kit::base::Root;
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext, Window,
     WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
 };
-use gpui_kit_skeuomorph::{ChoiceCheckbox, ChoiceRadioGroup, GradientButton, GradientSegmented};
+use gpui_kit_skeuomorph::{
+    ChoiceCheckbox, ChoiceRadioGroup, DoubleBorderInput, GradientButton, GradientSegmented,
+};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -198,4 +201,37 @@ fn choice_radio_group_tracks_the_clicked_option(cx: &mut TestAppContext) {
     .unwrap();
 
     assert_eq!(cx.update(|app| view.read(app).selected_index()), Some(2));
+}
+
+struct DoubleBorderHarness {
+    input: Entity<DoubleBorderInput>,
+    textarea: Entity<DoubleBorderInput>,
+}
+
+impl Render for DoubleBorderHarness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(self.input.clone())
+            .child(self.textarea.clone())
+    }
+}
+
+#[gpui_kit::test]
+fn double_border_input_accepts_input_and_textarea(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, _) = open(cx, |window, cx| {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("路径"));
+        let textarea = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
+        let input = cx.new(|cx| DoubleBorderInput::new(input.clone(), window, cx));
+        let textarea = cx.new(|cx| DoubleBorderInput::new(textarea.clone(), window, cx));
+        cx.new(|_| DoubleBorderHarness { input, textarea })
+    });
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+    })
+    .unwrap();
 }

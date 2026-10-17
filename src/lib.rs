@@ -59,6 +59,6 @@ pub use progress::{
 pub use segmented::{SegmentedState, gradient_segmented};
 pub use select::{GradientSelectState, gradient_select};
 pub use widgets::{
-    ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderInput, GradientButton,
-    GradientButtonKind, GradientSegmented, GradientSelect, nudged_text,
+    ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderField, DoubleBorderInput,
+    GradientButton, GradientButtonKind, GradientSegmented, GradientSelect, nudged_text,
 };
