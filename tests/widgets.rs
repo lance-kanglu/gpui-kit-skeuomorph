@@ -8,7 +8,7 @@ use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext, Window,
-    WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
+    WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px,
 };
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, DoubleBorderInput, GradientButton, GradientSegmented,
@@ -288,4 +288,70 @@ fn theme_progress_and_slider_render(cx: &mut TestAppContext) {
         window.render_frame(cx);
     })
     .unwrap();
+}
+
+struct ProgressWidthHarness {
+    tiny: Entity<ThemeProgress>,
+    normal: Entity<ThemeProgress>,
+    empty: Entity<ThemeProgress>,
+}
+
+impl Render for ProgressWidthHarness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().w(px(200.)).child(self.tiny.clone()))
+            .child(div().w(px(200.)).child(self.normal.clone()))
+            .child(div().w(px(200.)).child(self.empty.clone()))
+    }
+}
+
+/// 进度块的 id 由组件实体的 id 派生，与 `widgets::child_id` 的拼法一致。
+fn progress_fill_id(view: &Entity<impl Render>) -> ElementId {
+    ElementId::Name(format!("{}-fill", ElementId::View(view.entity_id())).into())
+}
+
+#[gpui_kit::test]
+fn tiny_progress_floors_at_a_round_dot(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (tiny, normal, empty) = cx.update(|cx| {
+        (
+            cx.new(|_| ThemeProgress::new().value(1.)),
+            cx.new(|_| ThemeProgress::new().value(40.)),
+            cx.new(|_| ThemeProgress::new().value(0.)),
+        )
+    });
+    let tiny_id = progress_fill_id(&tiny);
+    let normal_id = progress_fill_id(&normal);
+    let empty_id = progress_fill_id(&empty);
+
+    let (handle, _) = open(cx, move |_window, cx| {
+        cx.new(|_| ProgressWidthHarness {
+            tiny,
+            normal,
+            empty,
+        })
+    });
+
+    let (tiny, normal, empty) = cx
+        .update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            (
+                window.find(tiny_id).bounds(),
+                window.find(normal_id).bounds(),
+                window.find(empty_id).bounds(),
+            )
+        })
+        .unwrap();
+
+    assert_eq!(tiny.size.height, px(6.));
+    assert_eq!(
+        tiny.size.width,
+        px(6.),
+        "1% 在 200px 轨道上只有 2px 宽，应补成与条高等宽的圆点"
+    );
+    assert_eq!(normal.size.width, px(80.), "40% 不应被最小宽度改动");
+    assert_eq!(empty.size.width, px(0.), "0% 仍然不画进度块");
 }

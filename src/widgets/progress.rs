@@ -11,6 +11,7 @@ use crate::progress::{
     BAR_HEIGHT, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill, fill_color, track_color,
 };
 use crate::widgets::child_id;
+use gpui_kit::TestSupportExt as _;
 use gpui_kit::base::{
     Progress as BaseProgress, Slider as BaseSlider, SliderIndicator, SliderThumb, SliderTrack,
 };
@@ -31,6 +32,8 @@ use std::time::Duration;
 /// ```
 ///
 /// 高度默认 [`BAR_HEIGHT`] (6px)，圆角取高度的一半；`value` 是 `0..100`，超出会钳住。
+/// 非零但算出来窄于条高的进度按条高画成一个圆点：GPUI 会把四角半径钳到 `min(宽, 高) / 2`，
+/// 不兜这一下的话左端会从半圆退化成竖直边。
 /// 加载中模式忽略 `value`，画一段固定宽度的色带在槽里往返。
 pub struct ThemeProgress {
     value: f32,
@@ -124,6 +127,8 @@ impl Render for ThemeProgress {
             fill_color(cx.theme().primary)
         };
         let radius = self.height / 2.;
+        let fraction = (self.value / 100.).clamp(0., 1.);
+        let min_width = self.height;
         let view_id = ElementId::View(cx.entity_id());
 
         let bar = BaseProgress::new(child_id(&view_id, "bar"))
@@ -157,13 +162,19 @@ impl Render for ThemeProgress {
         } else {
             bar.value(self.value).child(
                 div()
+                    .id(child_id(&view_id, "fill"))
                     .absolute()
                     .top_0()
                     .left_0()
                     .h_full()
-                    .w(relative((self.value / 100.).clamp(0., 1.)))
+                    .w(relative(fraction))
+                    // 进度块窄于条高时半径会被钳到宽的一半，左端变成竖直边；非零进度
+                    // 至少占满一个条高，两端才是完整半圆。
+                    .when(fraction > 0., |this| this.min_w(min_width))
                     .bg(fill)
-                    .rounded(radius),
+                    .rounded(radius)
+                    // 让无头测试能按 id 找到进度块的真实边界；生产构建里是空操作。
+                    .test_support(),
             )
         }
         .into_any_element()
