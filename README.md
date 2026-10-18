@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分三层：**规格** (色值推导、尺寸口径与几何常量)、**状态** (把按下 / 悬停 / 聚焦搬出宿主视图的状态实体)，以及**组件** (每枚控件一个视图实体、不需要 key)。展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
 
-> 当前版本：**v0.1.4** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.1.5** (版本号以 `Cargo.toml` 为准)
 
 ## 部署流程
 
@@ -117,7 +117,7 @@ div()
 
 `DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行保留 `auto_grow`。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
 
-`ThemeProgress` / `ThemeSlider` 把 `progress` 规格里的颜色与几何接到 `gpui_base` 原语上：进度条值 `0..100`、支持加载中；滑块绑定 `SliderState`，单值 / 区间 / 禁用与圆头悬停都由组件处理。同一个 `SliderState` 不要喂给两枚组件，原语的 a11y 节点 id 取自状态实体。
+`ThemeProgress` / `ThemeSlider` 把 `progress` 规格里的颜色与几何接到 `gpui_base` 原语上：进度条值 `0..100`、支持加载中；滑块绑定 `SliderState`，单值 / 区间 / 禁用与圆头悬停都由组件处理。同一个 `SliderState` 不要喂给两枚组件，原语的 a11y 节点 id 取自状态实体。进度块窄于条高时按条高画成一个圆点 (200px 轨道上 1% 就落在这里)，避免 GPUI 把四角半径钳到宽的一半后左端变成方角；0% 仍然什么都不画。
 
 ### 文字光学补偿
 
@@ -164,6 +164,11 @@ gradient_shell(&state, "save", ring, false, button, cx);
 > **注意：** 函数式 API 的 `key` 在同一页内必须唯一 (它按字符串记状态)；组件层没有这个约束。两层共用同一套规格，外观逐像素一致。
 
 ## 更新说明
+
+### v0.1.5
+
+- 修复 `ThemeProgress` 小进度时的左端圆角：进度块窄于条高时 GPUI 会把四角半径钳到 `min(宽, 高) / 2`，左端从半圆退化成竖直边，还会盖到槽的圆弧外面；现在非零进度按条高兜一个最小宽度 (画成圆点)，0% 仍然不画；
+- 补无头渲染测试：200px 轨道上 1% / 40% / 0% 三档的进度块宽度与高度。
 
 ### v0.1.4
 
