@@ -7,7 +7,7 @@ use crate::geometry::RING_WIDTH;
 use crate::gradient_outline::GradientOutlineSpec;
 use crate::widgets::child_id;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Size, Sizable as _,
+    ActiveTheme as _, Disableable as _, Sizable as _, Size,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
     menu::{DropdownMenu as _, PopupMenuItem},
 };
@@ -59,10 +59,7 @@ pub struct GradientSelect {
 
 impl GradientSelect {
     /// 新建一枚下拉菜单；宽度是控件画出来的总宽 (菜单与它等宽)。
-    pub fn new(
-        width: Pixels,
-        options: impl IntoIterator<Item = impl Into<SharedString>>,
-    ) -> Self {
+    pub fn new(width: Pixels, options: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         Self {
             options: options.into_iter().map(Into::into).collect(),
             placeholder: SharedString::default(),
@@ -127,10 +124,7 @@ impl GradientSelect {
     }
 
     /// 选中项变化时的回调。
-    pub fn on_select(
-        mut self,
-        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
         self
     }
@@ -205,19 +199,21 @@ impl Render for GradientSelect {
                                     .text_ellipsis()
                                     .child(option.clone())
                             })
-                            .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                                let handler = handler.clone();
-                                weak.update(cx, move |this, cx| {
-                                    if this.selected != Some(index) {
-                                        this.selected = Some(index);
-                                        cx.notify();
-                                    }
-                                    if let Some(handler) = handler {
-                                        handler(index, window, cx);
-                                    }
-                                })
-                                .ok();
-                            }),
+                            .on_click(
+                                move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                                    let handler = handler.clone();
+                                    weak.update(cx, move |this, cx| {
+                                        if this.selected != Some(index) {
+                                            this.selected = Some(index);
+                                            cx.notify();
+                                        }
+                                        if let Some(handler) = handler {
+                                            handler(index, window, cx);
+                                        }
+                                    })
+                                    .ok();
+                                },
+                            ),
                         );
                     }
                     menu

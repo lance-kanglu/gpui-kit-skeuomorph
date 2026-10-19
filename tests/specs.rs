@@ -307,16 +307,34 @@ fn tinted_surface_keeps_the_base_lightness() {
 #[test]
 fn tinted_surface_matches_spec() {
     let light: Hsla = rgb(0xf9f9f9).into();
-    assert_eq!(to_hex(tinted_surface(light, rgb(0x0078d4).into(), 0.06)), 0xf4faff);
-    assert_eq!(to_hex(tinted_surface(light, rgb(0xff8c00).into(), 0.06)), 0xfff8f0);
-    assert_eq!(to_hex(tinted_surface(light, rgb(0x107c10).into(), 0.06)), 0xf5fbf5);
+    assert_eq!(
+        to_hex(tinted_surface(light, rgb(0x0078d4).into(), 0.06)),
+        0xf4faff
+    );
+    assert_eq!(
+        to_hex(tinted_surface(light, rgb(0xff8c00).into(), 0.06)),
+        0xfff8f0
+    );
+    assert_eq!(
+        to_hex(tinted_surface(light, rgb(0x107c10).into(), 0.06)),
+        0xf5fbf5
+    );
 
     let dark: Hsla = rgb(0x0a0a0a).into();
-    assert_eq!(to_hex(tinted_surface(dark, rgb(0x0078d4).into(), 0.10)), 0x020b14);
-    assert_eq!(to_hex(tinted_surface(dark, rgb(0xff8c00).into(), 0.10)), 0x120800);
+    assert_eq!(
+        to_hex(tinted_surface(dark, rgb(0x0078d4).into(), 0.10)),
+        0x020b14
+    );
+    assert_eq!(
+        to_hex(tinted_surface(dark, rgb(0xff8c00).into(), 0.10)),
+        0x120800
+    );
 
     // k = 0 就是原色。
-    assert_eq!(to_hex(tinted_surface(light, rgb(0x0078d4).into(), 0.)), 0xf9f9f9);
+    assert_eq!(
+        to_hex(tinted_surface(light, rgb(0x0078d4).into(), 0.)),
+        0xf9f9f9
+    );
 }
 
 #[test]
@@ -344,4 +362,3 @@ fn tinted_surface_saturates_near_white() {
     // 但确实混进去了 (不再是中性灰)。
     assert_ne!(to_hex(tinted_surface(light, blue, 0.06)), 0xf9f9f9);
 }
-

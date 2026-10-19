@@ -32,8 +32,8 @@ pub mod progress;
 pub mod widgets;
 
 pub use choice::{
-    ACTIVE_BRIGHTNESS, BOX, BOX_RADIUS_MAX, ChoiceSpec, DOT, SwitchThumb, THUMB,
-    TRACK_HEIGHT, TRACK_WIDTH, TextNudge,
+    ACTIVE_BRIGHTNESS, BOX, BOX_RADIUS_MAX, ChoiceSpec, DOT, SwitchThumb, THUMB, TRACK_HEIGHT,
+    TRACK_WIDTH, TextNudge,
 };
 pub use color::{
     brightness, foreground_on, mix, perceptual_lightness, relative_luminance, tinted_surface,

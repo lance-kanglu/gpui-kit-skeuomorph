@@ -8,7 +8,7 @@ use crate::gradient_outline::GradientOutlineSpec;
 use crate::gradient_primary::GradientPrimarySpec;
 use crate::widgets::child_id;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, IconName, Size, Sizable as _,
+    ActiveTheme as _, Disableable as _, IconName, Sizable as _, Size,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
 };
 use gpui_kit::prelude::FluentBuilder as _;
