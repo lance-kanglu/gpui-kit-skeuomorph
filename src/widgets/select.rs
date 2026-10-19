@@ -111,6 +111,51 @@ impl GradientSelect {
         }
     }
 
+    /// 从外部改控件宽度 (菜单与控件同宽)，会触发重绘。
+    ///
+    /// 宿主按窗口宽度算等分列时用这个：控件本身只在构造时收一次宽度，
+    /// 窗口缩放或侧栏折叠后需要跟着改。
+    pub fn set_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        if self.width != width {
+            self.width = width;
+            cx.notify();
+        }
+    }
+
+    /// 从外部换一组选项；当前选中项越界时清空。
+    ///
+    /// 预设切换会换掉「编码速度 / 像素格式」的选项，用这个原地更新，
+    /// 不必重建控件、也就不会丢焦点与展开状态。
+    pub fn set_options(
+        &mut self,
+        options: impl IntoIterator<Item = impl Into<SharedString>>,
+        cx: &mut Context<Self>,
+    ) {
+        let options: Vec<SharedString> = options.into_iter().map(Into::into).collect();
+        if self.options == options {
+            return;
+        }
+        self.options = options;
+        if self
+            .selected
+            .is_some_and(|index| index >= self.options.len())
+        {
+            self.selected = None;
+        }
+        cx.notify();
+    }
+
+    /// 从外部切换禁用态；禁用时收起已展开的菜单。
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if self.disabled != disabled {
+            self.disabled = disabled;
+            if disabled {
+                self.open = false;
+            }
+            cx.notify();
+        }
+    }
+
     /// 四档尺寸之一。
     pub fn with_size(mut self, size: Size) -> Self {
         self.size = size;
