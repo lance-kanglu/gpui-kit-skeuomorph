@@ -7,7 +7,7 @@ use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, ElementId, Entity, Render, TestAppContext, Window,
+    App, AppContext, Bounds, Context, ElementId, Entity, Render, Role, TestAppContext, Window,
     WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px,
 };
 use gpui_kit_skeuomorph::{
@@ -134,6 +134,40 @@ fn gradient_segmented_ignores_clicks_when_disabled(cx: &mut TestAppContext) {
     .unwrap();
     let selected = cx.update(|app| view.read(app).selected_index());
     assert_eq!(selected, 0);
+}
+
+#[gpui_kit::test]
+fn gradient_segmented_supports_keyboard_and_roles(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| GradientSegmented::new(cx, ["甲", "乙", "丙"]).selected(0))
+    });
+    let root = choice_id(&view, "root");
+    let first = choice_id(&view, "segment-0");
+    let second = choice_id(&view, "segment-1");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        // 整组是单选组，每一段是可切换的单选项。
+        assert_eq!(window.find(root).role(), Some(Role::RadioGroup));
+        assert_eq!(window.find(first.clone()).role(), Some(Role::RadioButton));
+
+        // 右键把焦点交给整组，随后的方向键应当移动选中项。
+        window.right_click(first, cx);
+        window.press("right", cx);
+        assert_eq!(view.read(cx).selected_index(), 1);
+        window.render_frame(cx);
+        assert_eq!(window.find(second).selected(), Some(true));
+
+        window.press("end", cx);
+        assert_eq!(view.read(cx).selected_index(), 2);
+        window.press("home", cx);
+        assert_eq!(view.read(cx).selected_index(), 0);
+        // 第一段再往左应当绕到最后一段。
+        window.press("left", cx);
+        assert_eq!(view.read(cx).selected_index(), 2);
+    })
+    .unwrap();
 }
 
 fn choice_id(view: &Entity<impl Render>, name: &str) -> ElementId {

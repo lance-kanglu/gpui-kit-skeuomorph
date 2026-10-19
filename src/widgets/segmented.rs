@@ -1,13 +1,14 @@
 //! 分段控件组件：逐实例持有选中 / 按下 / 焦点状态。
 //!
 //! 整组共用一个焦点句柄，聚焦环画在整组外面 —— 分段套在内层的 `overflow_hidden` 里，
-//! 环画在分段上会被裁掉。
+//! 环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下换选中项，Home / End 跳首尾；
+//! 无障碍角色是 RadioGroup / RadioButton，选中态同时写进 toggled 与 selected。
 
 use crate::geometry::{FOCUS_HALO_WIDTH, RING_WIDTH, segment_geometry};
 use crate::gradient_outline::GradientOutlineSpec;
 use crate::widgets::child_id;
-use gpui_kit::component::{ActiveTheme as _, GlobalState, Size};
 use gpui_kit::TestSupportExt as _;
+use gpui_kit::component::{ActiveTheme as _, GlobalState, Size};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
@@ -87,12 +88,23 @@ impl GradientSegmented {
     }
 
     /// 选中段变化时的回调。
-    pub fn on_select(
-        mut self,
-        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
         self
+    }
+
+    /// 选中第 `index` 段并通知宿主；越界的下标忽略。
+    fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if index >= self.options.len() {
+            return;
+        }
+        if self.selected != index {
+            self.selected = index;
+            cx.notify();
+        }
+        if let Some(handler) = self.on_select.clone() {
+            handler(index, window, cx);
+        }
     }
 }
 
@@ -121,6 +133,25 @@ impl Render for GradientSegmented {
         let last = self.options.len().saturating_sub(1);
         let view_id = ElementId::View(cx.entity_id());
 
+        // 方向键在整组上处理：整组只有一个焦点停靠点，选中项跟着方向键走。
+        // 带修饰键的方向键留给宿主 (例如 Ctrl + 方向键切分屏)，这里不消费。
+        let key_down = cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            if event.keystroke.modifiers.number_of_modifiers() != 0 || this.options.is_empty() {
+                return;
+            }
+            let count = this.options.len();
+            let current = this.selected.min(count - 1);
+            let next = match event.keystroke.key.as_str() {
+                "left" | "up" => (current + count - 1) % count,
+                "right" | "down" => (current + 1) % count,
+                "home" => 0,
+                "end" => count - 1,
+                _ => return,
+            };
+            this.select(next, window, cx);
+            cx.stop_propagation();
+        });
+
         let mut children: Vec<AnyElement> = Vec::new();
         for (ix, label) in self.options.iter().enumerate() {
             if ix > 0 {
@@ -138,6 +169,14 @@ impl Render for GradientSegmented {
             let is_pressed = self.pressed == Some(ix);
             let segment = div()
                 .id(child_id(&view_id, format!("segment-{ix}")))
+                .role(Role::RadioButton)
+                .aria_label(label.clone())
+                .aria_toggled(if is_selected {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+                .aria_selected(is_selected)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -162,8 +201,6 @@ impl Render for GradientSegmented {
                 })
                 .when(!self.disabled, |this| {
                     this.cursor_pointer()
-                        // 进 Tab 序列 (顺带 a11y 的 focusable 标记)。
-                        .track_focus(&self.focus)
                         // 右键把焦点交给整组。
                         .on_mouse_down(
                             MouseButton::Right,
@@ -179,9 +216,9 @@ impl Render for GradientSegmented {
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, window, cx| {
-                                // 左键不聚焦：拦掉 `track_focus` 那个不看按键的自动聚焦
-                                // (与组件 Button 的 "Avoid focus on mouse down." 同一招)。
-                                // 右键不拦，所以右键仍然能把焦点交给整组。
+                                // 左键不聚焦：拦掉容器的 `track_focus` 那个不看按键的
+                                // 自动聚焦 (与组件 Button 的 "Avoid focus on mouse down."
+                                // 同一招)。右键不拦，所以右键仍然能把焦点交给整组。
                                 window.prevent_default();
                                 // 按下的按钮不该起窗级文字选择。
                                 GlobalState::suppress_text_selection(cx);
@@ -195,14 +232,9 @@ impl Render for GradientSegmented {
                             MouseButton::Left,
                             cx.listener(move |this, _, window, cx| {
                                 this.pressed = None;
-                                if this.selected != ix {
-                                    this.selected = ix;
-                                    cx.notify();
-                                }
-                                let handler = this.on_select.clone();
-                                if let Some(handler) = handler {
-                                    handler(ix, window, cx);
-                                }
+                                this.select(ix, window, cx);
+                                // 按下态不管选中有没有变都要重绘一次。
+                                cx.notify();
                             }),
                         )
                         // 在分段外面松手时 on_mouse_up 收不到，用 on_mouse_up_out 兜住按下态。
@@ -228,6 +260,8 @@ impl Render for GradientSegmented {
 
         div()
             .id(child_id(&view_id, "root"))
+            .role(Role::RadioGroup)
+            .test_support()
             .flex_shrink_0()
             .rounded(radius)
             .relative()
@@ -258,12 +292,18 @@ impl Render for GradientSegmented {
             })
             .child(
                 div()
+                    .id(child_id(&view_id, "segments"))
                     .flex()
                     .flex_row()
                     .items_center()
                     .rounded(inner_radius)
                     .overflow_hidden()
                     .bg(spec.fill)
+                    // 整组只登记一个焦点停靠点；分段自己不重复登记，免得一个组占
+                    // 多个 Tab 位置，也免得共享句柄让每一段都显示成「已聚焦」。
+                    .when(!self.disabled, |this| {
+                        this.track_focus(&self.focus).on_key_down(key_down)
+                    })
                     .children(children),
             )
     }
