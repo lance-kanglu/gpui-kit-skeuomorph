@@ -293,3 +293,67 @@ fn text_nudge_defaults_to_the_measured_offsets() {
     assert_eq!(nudge.label, px(0.5));
     assert_eq!(nudge.small, px(1.));
 }
+
+/// 画布混色的代表主题色：暖、冷、紫、绿各一，外加中性灰。
+const TINT_ACCENTS: [u32; 5] = [0xff8c00, 0x0078d4, 0x8764b8, 0x107c10, 0x171717];
+
+#[test]
+fn tinted_surface_keeps_the_base_lightness() {
+    // 明度是这块表面的唯一硬指标：#f9f9f9 (浅色画布) 与 #0a0a0a (深色画布) 两档都要钉住。
+    for base in [0xf9f9f9, 0xf5f5f5, 0x0a0a0a, 0x232323] {
+        let base: Hsla = rgb(base).into();
+        let target = perceptual_lightness(base);
+        for &accent in &TINT_ACCENTS {
+            for k in [0.03, 0.06, 0.10] {
+                let tinted = tinted_surface(base, rgb(accent).into(), k);
+                let lightness = perceptual_lightness(tinted);
+                assert!(
+                    (lightness - target).abs() < 5e-4,
+                    "#{base:?} 混入 #{accent:06x} (k = {k}) 后明度 {lightness} 偏离目标 {target}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn tinted_surface_matches_spec() {
+    let light: Hsla = rgb(0xf9f9f9).into();
+    assert_eq!(to_hex(tinted_surface(light, rgb(0x0078d4).into(), 0.06)), 0xf4faff);
+    assert_eq!(to_hex(tinted_surface(light, rgb(0xff8c00).into(), 0.06)), 0xfff8f0);
+    assert_eq!(to_hex(tinted_surface(light, rgb(0x107c10).into(), 0.06)), 0xf5fbf5);
+
+    let dark: Hsla = rgb(0x0a0a0a).into();
+    assert_eq!(to_hex(tinted_surface(dark, rgb(0x0078d4).into(), 0.10)), 0x020b14);
+    assert_eq!(to_hex(tinted_surface(dark, rgb(0xff8c00).into(), 0.10)), 0x120800);
+
+    // k = 0 就是原色。
+    assert_eq!(to_hex(tinted_surface(light, rgb(0x0078d4).into(), 0.)), 0xf9f9f9);
+}
+
+#[test]
+fn neutral_accent_leaves_the_surface_alone() {
+    // 系统没给强调色时主题色是中性灰，混色不改色相，明度归位后应当原样还原。
+    for base in [0xf9f9f9, 0x0a0a0a, 0x232323] {
+        for k in [0.06, 0.40] {
+            assert_eq!(
+                to_hex(tinted_surface(rgb(base).into(), rgb(0x171717).into(), k)),
+                base
+            );
+        }
+    }
+}
+
+#[test]
+fn tinted_surface_saturates_near_white() {
+    // 近白处色域余量很小：蓝色系混到一定程度就顶到边界，k 再大也还是同一个颜色。
+    let light: Hsla = rgb(0xf9f9f9).into();
+    let blue: Hsla = rgb(0x0078d4).into();
+    assert_eq!(
+        to_hex(tinted_surface(light, blue, 0.06)),
+        to_hex(tinted_surface(light, blue, 0.30))
+    );
+    // 但确实混进去了 (不再是中性灰)。
+    assert_ne!(to_hex(tinted_surface(light, blue, 0.06)), 0xf9f9f9);
+}
+

@@ -41,7 +41,10 @@ pub use choice::{
     ACTIVE_BRIGHTNESS, BOX, BOX_RADIUS_MAX, ChoiceSpec, DOT, SwitchThumb, THUMB,
     TRACK_HEIGHT, TRACK_WIDTH, TextNudge,
 };
-pub use color::{brightness, foreground_on, mix, relative_luminance, to_hex, undim_text};
+pub use color::{
+    brightness, foreground_on, mix, perceptual_lightness, relative_luminance, tinted_surface,
+    to_hex, undim_text,
+};
 pub use double_border::DoubleBorderSpec;
 pub use geometry::{
     FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, double_border_input_height, segment_font_px,
