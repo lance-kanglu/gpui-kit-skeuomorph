@@ -1,6 +1,6 @@
 # gpui-kit-skeuomorph
 
-GPUI Kit 的拟物样式层，分三层：**规格** (色值推导、尺寸口径与几何常量)、**状态** (把按下 / 悬停 / 聚焦搬出宿主视图的状态实体)，以及**组件** (每枚控件一个视图实体、不需要 key)。展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
+GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示与逐像素验证不再依赖外部仓库。
 
 > 当前版本：**v0.1.6** (版本号以 `Cargo.toml` 为准)
 
@@ -24,6 +24,9 @@ cd gpui-kit-skeuomorph
 
 # 2. 验证能独立编译
 cargo check
+
+# 3. 运行组件展示 (加 SKEUOMORPH_THEME=dark 看深色)
+cargo run --example showcase
 ```
 
 ## 使用说明
@@ -52,16 +55,13 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `double_border` | `DoubleBorderSpec` | 双层边框输入框的四道边框、填充与文字色 |
 | `choice` | `ChoiceSpec` / `TextNudge` | 勾选框、开关与单选组的色值、几何与文字光学补偿 |
 | `progress` | `track_color` / `fill_color` / `disabled_fill` | 进度条与滑块的槽色、进度色与禁用档 |
-| `interaction` | `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` | 按下 / 悬停 / 聚焦状态实体与渐变描边外壳 |
-| `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
-| `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
-| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
+| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；分段控件支持方向键与 Home / End；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` / `tinted_surface` / `perceptual_lightness` | 色值换算、对比度选色，以及「混入主题色但明度不变」的表面底色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
 
-### 组件层 (推荐)
+### 组件
 
-每枚控件一个视图实体，状态在组件自己身上；宿主只需要 `cx.new` 把它建出来、放进元素树。元素 id 取实体 id，所以**不需要 key**。
+组件层是唯一入口，每枚控件一个视图实体，状态在组件自己身上；宿主只需要 `cx.new` 把它建出来、放进元素树。元素 id 取实体 id，所以**不需要 key**。
 
 ```rust
 use gpui_kit::component::input::{InputState, TextareaState};
@@ -137,31 +137,18 @@ let agree = cx.new(|cx| {
 let readout = nudged_text("当前：已勾选", nudge.small);
 ```
 
-### 函数式 API
+### 键盘操作
 
-一次渲染里要画几十枚临时控件时 (例如展示页)，逐个建实体反而累赘。这一层是自由函数 + 共享状态实体，按 `key` 区分：
+选择控件建在 `gpui_base` 的无样式原语上，键盘、焦点与无障碍语义由原语提供；分段控件自己补了同一套：
 
-```rust
-use gpui_kit_skeuomorph::{
-    GradientButtonState, GradientOutlineSpec, GradientPrimarySpec, gradient_shell, to_hex,
-};
-
-// 规格：中性款浅色与深色各是一份固定色值，不随主题色变化。
-let spec = GradientOutlineSpec::normal(false);
-println!("#{:06x}", to_hex(spec.fill)); // #fbfbfb
-
-// 规格：主要款由当前主题色现场推导，按下优先于悬停。
-let spec = GradientPrimarySpec::from_primary(primary, dark);
-let ring = spec.ring_pair(pressed, hovered);
-let foreground = spec.foreground_for(pressed);
-
-// 控件件：外壳自己记按下 / 悬停，宿主只订阅状态实体来重绘。
-let state = cx.new(|_| GradientButtonState::new());
-cx.observe(&state, |_, _, cx| cx.notify());
-gradient_shell(&state, "save", ring, false, button, cx);
-```
-
-> **注意：** 函数式 API 的 `key` 在同一页内必须唯一 (它按字符串记状态)；组件层没有这个约束。两层共用同一套规格，外观逐像素一致。
+| 按键 | 作用 |
+| --- | --- |
+| Tab | 把焦点交给控件 (分段控件整组只占一个停靠点) |
+| ← / ↑ | 选中分段控件的上一段 |
+| → / ↓ | 选中分段控件的下一段 |
+| Home / End | 跳到分段控件的第一段 / 最后一段 |
+| Enter / Space | 切换 / 确认勾选框、开关与单选组 |
+| 右键 | 把焦点交给分段控件或选择控件 (左键只切换、不抢焦点) |
 
 ### 画布底色
 

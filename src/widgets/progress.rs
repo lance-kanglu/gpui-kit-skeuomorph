@@ -6,7 +6,6 @@
 
 use crate::geometry::{FOCUS_HALO_WIDTH, RING_WIDTH};
 use crate::gradient_outline::GradientOutlineSpec;
-use crate::interaction::HoverState;
 use crate::progress::{
     BAR_HEIGHT, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill, fill_color, track_color,
 };
@@ -197,7 +196,8 @@ pub struct ThemeSlider {
     state: Entity<SliderState>,
     disabled: bool,
     height: Pixels,
-    hover: HoverState<bool>,
+    hover_start: bool,
+    hover_end: bool,
     _subscription: Subscription,
 }
 
@@ -211,7 +211,8 @@ impl ThemeSlider {
             state,
             disabled: false,
             height: px(SLIDER_HEIGHT),
-            hover: HoverState::new(),
+            hover_start: false,
+            hover_end: false,
             _subscription: subscription,
         }
     }
@@ -268,8 +269,8 @@ impl Render for ThemeSlider {
         let height = self.height;
         let radius = height / 2.;
         let disabled = self.disabled;
-        let hovered_start = self.hover.is_hovered(&true);
-        let hovered_end = self.hover.is_hovered(&false);
+        let hovered_start = self.hover_start;
+        let hovered_end = self.hover_end;
 
         let (is_range, bar_start, bar_end, start_position, end_position) = {
             let state_ref = self.state.read(cx);
@@ -309,7 +310,13 @@ impl Render for ThemeSlider {
                 ))
                 .when(!disabled, |this| {
                     this.on_hover(cx.listener(move |this, entered: &bool, _, cx| {
-                        if this.hover.set(start, *entered) {
+                        let hovered = if start {
+                            &mut this.hover_start
+                        } else {
+                            &mut this.hover_end
+                        };
+                        if *hovered != *entered {
+                            *hovered = *entered;
                             cx.notify();
                         }
                     }))

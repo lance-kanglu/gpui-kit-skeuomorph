@@ -5,7 +5,6 @@
 
 use crate::geometry::RING_WIDTH;
 use crate::gradient_outline::GradientOutlineSpec;
-use crate::select::{MENU_RING, MENU_TEXT_INSET, MENU_TEXT_WIDTH_OFFSET};
 use crate::widgets::child_id;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Size, Sizable as _,
@@ -15,6 +14,26 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
+
+/// 下拉面板那圈光环的宽度：`popover_style` 不用边框，而是在版面盒**之外**用
+/// `spread_radius(1px)` 的阴影画一圈描边，所以面板画出来比它的版面盒宽 2px。
+const MENU_RING: f32 = 1.;
+
+/// 菜单项那一侧的水平内边距：列表内边距 4px + 菜单项内边距 8px。
+const MENU_ITEM_PADDING: f32 = 12.;
+
+/// 控件文字与菜单项文字各自相对「画出来的左缘」的左内缩：面板光环 1px + 菜单项内边距 12px。
+///
+/// 菜单项那一侧是定死的。控件这一侧是「描边 1px + 按钮左右内边距」，而 Sizable 的四档
+/// 默认内边距各不相同 (4 / 8 / 10 / 12px)，所以按钮的内边距固定成 12px，让四档尺寸的
+/// 文字都落在 13px 上，与菜单项文字对齐。
+const MENU_TEXT_INSET: f32 = MENU_RING + MENU_ITEM_PADDING;
+
+/// 选项文字能用的宽度 = 控件宽度 − 面板光环两侧 − 菜单项内边距两侧。
+///
+/// 选项文字要显式给出宽度才会被截断：菜单项那一行是组件自己的、没有 `min_w_0`，
+/// 里面的文字比面板宽时会顶到面板外面去 (自动最小尺寸挡着不让收缩)。
+const MENU_TEXT_WIDTH_OFFSET: f32 = 2. * MENU_RING + 2. * MENU_ITEM_PADDING;
 
 /// 渐变描边下拉菜单。
 ///

@@ -197,18 +197,6 @@ fn undim_text_lands_on_the_spec_color_after_dim() {
 }
 
 #[test]
-fn select_state_tracks_selection() {
-    let mut state = GradientSelectState::new();
-    assert_eq!(state.selected("lang"), None);
-    state.set_selected("lang", 3);
-    assert_eq!(state.selected("lang"), Some(3));
-    // 清掉之后回到 placeholder。
-    assert!(state.clear_selected("lang"));
-    assert!(!state.clear_selected("lang"));
-    assert_eq!(state.selected("lang"), None);
-}
-
-#[test]
 fn choice_spec_covers_the_light_and_dark_states() {
     let primary: Hsla = rgb(0x0078d4).into();
     let light = ChoiceSpec::new(false, primary, rgb(0xa3a3a3).into());
