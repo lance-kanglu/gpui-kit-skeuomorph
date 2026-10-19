@@ -1,8 +1,16 @@
 # gpui-kit-skeuomorph
 
-GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示与逐像素验证不再依赖外部仓库。
+GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.1.6** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.2** (版本号以 `Cargo.toml` 为准)
+
+## 预览
+
+`cargo run --example showcase` 的浅色与深色效果：
+
+![浅色主题](docs/showcase-light.png)
+
+![深色主题](docs/showcase-dark.png)
 
 ## 部署流程
 
@@ -170,6 +178,13 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.2
+
+- **移除函数式 API**：删除 `interaction` / `segmented` / `select` 三个模块，以及 `GradientButtonState` / `FocusState` / `HoverState` / `gradient_shell` / `track_focus` / `SegmentedState` / `GradientSelectState` / `gradient_segmented` / `gradient_select`，组件层成为唯一入口；
+- **分段控件支持键盘与无障碍**：整组只占一个 Tab 停靠点，方向键 / Home / End 改变选中，补齐 `RadioGroup` / `RadioButton` 角色与 `aria_label` / `toggled` / `selected`；
+- **新增 `examples/showcase.rs`**：一页展示全部组件，`SKEUOMORPH_THEME=dark` 可指定启动主题；
+- 文档补充明暗两张展示图与键盘操作表。
 
 ### v0.1.6
 
