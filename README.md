@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分三层：**规格** (色值推导、尺寸口径与几何常量)、**状态** (把按下 / 悬停 / 聚焦搬出宿主视图的状态实体)，以及**组件** (每枚控件一个视图实体、不需要 key)。展示与逐像素验证留在 [gpui-kit-demo](https://github.com/lance-kanglu/gpui_kit_demo)。
 
-> 当前版本：**v0.1.5** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.1.6** (版本号以 `Cargo.toml` 为准)
 
 ## 部署流程
 
@@ -56,7 +56,7 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `segmented` | `SegmentedState` / `gradient_segmented` | 分段控件，选中 / 按下 / 焦点自记 |
 | `select` | `GradientSelectState` / `gradient_select` | 渐变描边下拉菜单 |
 | `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
-| `color` | `to_hex` / `brightness` / `mix` / `foreground_on` | 色值换算与对比度选色 |
+| `color` | `to_hex` / `brightness` / `mix` / `foreground_on` / `tinted_surface` / `perceptual_lightness` | 色值换算、对比度选色，以及「混入主题色但明度不变」的表面底色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
 
 ### 组件层 (推荐)
@@ -163,7 +163,32 @@ gradient_shell(&state, "save", ring, false, button, cx);
 
 > **注意：** 函数式 API 的 `key` 在同一页内必须唯一 (它按字符串记状态)；组件层没有这个约束。两层共用同一套规格，外观逐像素一致。
 
+### 画布底色
+
+`tinted_surface` 把主题色按比例混进一块表面，再把明度钉回原值 —— 于是底色「带一点主题色的倾向」，却不比原来更亮或更暗。适合用户自绘的画布、侧栏这类大面积底色：
+
+```rust
+use gpui_kit_skeuomorph::{perceptual_lightness, tinted_surface};
+
+// #f9f9f9 那一档的画布，混入 6% 主题色；明度仍是 #f9f9f9 的。
+let canvas = tinted_surface(rgb(0xf9f9f9).into(), primary, 0.06);
+let target = perceptual_lightness(rgb(0xf9f9f9).into());
+assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
+```
+
+三条约定：
+
+- **明度**按 OKLab 的 L 定，不用 HSL 明度也不用相对亮度：近白处 HSL 固定 L 时通道跨度上限只有 12/255，近黑处相对亮度差一格 8 bit 就是 10%；
+- **色度**受 sRGB 色域限制：近白处蓝色系最多只装得下 OKLab 色度 0.009 左右，`k` 再大也压回同一个结果；近黑处余量大得多，同一个 `k` 看着却更弱，所以深浅两档的比例要分开定；
+- **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
+
 ## 更新说明
+
+### v0.1.6
+
+- 新增 `tinted_surface`：把主题色按比例混进一块表面、再把明度钉回原值，用于画布 / 侧栏这类带一点主题色倾向的大面积底色；
+- 新增 `perceptual_lightness`：OKLab 的感知明度，核对两块表面「是不是一样亮」时用它；
+- 补规格测试：多种主题色在浅色与深色两档底色上的明度偏差、近白处色域饱和、中性主题色原样还原，以及浅色 / 深色两档的取值。
 
 ### v0.1.5
 
