@@ -50,7 +50,7 @@ struct Showcase {
     path: Entity<DoubleBorderInput>,
     bio: Entity<DoubleBorderInput>,
     progress: Entity<ThemeProgress>,
-    progress_thick: Entity<ThemeProgress>,
+    progress_72: Entity<ThemeProgress>,
     loading: Entity<ThemeProgress>,
     slider: Entity<ThemeSlider>,
     range: Entity<ThemeSlider>,
@@ -100,7 +100,7 @@ impl Showcase {
         let bio = cx.new(|cx| DoubleBorderInput::new(bio.clone(), window, cx));
 
         let progress = cx.new(|_| ThemeProgress::new().value(40.));
-        let progress_thick = cx.new(|_| ThemeProgress::new().value(72.).height(px(10.)));
+        let progress_72 = cx.new(|_| ThemeProgress::new().value(72.));
         let loading = cx.new(|_| ThemeProgress::new().loading(true));
         let slider = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(35.));
         let slider = cx.new(|cx| ThemeSlider::new(slider.clone(), cx));
@@ -127,7 +127,7 @@ impl Showcase {
             path,
             bio,
             progress,
-            progress_thick,
+            progress_72,
             loading,
             slider,
             range,
@@ -249,7 +249,7 @@ impl Render for Showcase {
             .flex_col()
             .gap_4()
             .child(self.progress.clone())
-            .child(self.progress_thick.clone())
+            .child(self.progress_72.clone())
             .child(self.loading.clone())
             .child(self.slider.clone())
             .child(self.range.clone());
