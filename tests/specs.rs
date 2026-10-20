@@ -108,8 +108,8 @@ fn double_border_spec_colors_are_fixed() {
     assert_eq!(to_hex(light.outer), 0xbbbbbb);
     assert_eq!(to_hex(light.focus_outer), 0xa3a3a3);
     assert_eq!(to_hex(light.inner), 0xededed);
-    assert_eq!(to_hex(light.fill), 0xffffff);
-    assert_eq!(to_hex(light.inner_bottom), 0xffffff);
+    assert_eq!(to_hex(light.fill), 0xfdfdfd);
+    assert_eq!(to_hex(light.inner_bottom), 0xfdfdfd);
     assert_eq!(to_hex(light.foreground), 0x333333);
     // 填充是实色：不取主题 `input_background()`，深色那个令牌带 30% 透明度。
     assert_eq!(light.fill.a, 1.);
