@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.2.1** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.2.2** (版本号以 `Cargo.toml` 为准)
 
 ## 预览
 
@@ -95,6 +95,7 @@ let path = cx.new(|cx| InputState::new(window, cx).placeholder("可执行文件�
 let path_field = cx.new(|cx| DoubleBorderInput::new(path.clone(), window, cx));
 
 // 多行文本走同一个组件，只把状态换成 TextareaState (auto_grow 照旧)
+// 需要撑满父容器时加 .fill_height()，只读时用 .readonly(true)
 let bio = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
 let bio_field = cx.new(|cx| DoubleBorderInput::new(bio.clone(), window, cx));
 
@@ -123,7 +124,7 @@ div()
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
 
-`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行保留 `auto_grow`。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
+`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
 
 `ThemeProgress` / `ThemeSlider` 把 `progress` 规格里的颜色与几何接到 `gpui_base` 原语上：进度条值 `0..100`、支持加载中；滑块绑定 `SliderState`，单值 / 区间 / 禁用与圆头悬停都由组件处理。同一个 `SliderState` 不要喂给两枚组件，原语的 a11y 节点 id 取自状态实体。进度块窄于条高时按条高画成一个圆点 (200px 轨道上 1% 就落在这里)，避免 GPUI 把四角半径钳到宽的一半后左端变成方角；0% 仍然什么都不画。
 
@@ -178,6 +179,12 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.2.2
+
+- `DoubleBorderInput` 新增 `.readonly(bool)`：单行与多行都可只读，保留聚焦、选择与复制；右键菜单在只读时禁用剪切与粘贴；
+- `DoubleBorderInput` 新增 `.fill_height()`：多行输入框的外壳与输入区改为 `h_full`，高度由外层容器决定，不再被 `auto_grow` 的行数固定；
+- 补无头渲染测试覆盖只读 + 撑满高度的多行组合。
 
 ### v0.2.1
 

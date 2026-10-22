@@ -82,6 +82,8 @@ pub struct DoubleBorderInput {
     field: DoubleBorderField,
     size: Size,
     disabled: bool,
+    readonly: bool,
+    fill_height: bool,
     focused: bool,
     map_input: Option<Rc<dyn Fn(Input) -> Input>>,
     _subscription: Subscription,
@@ -115,6 +117,8 @@ impl DoubleBorderInput {
             field,
             size: Size::Medium,
             disabled: false,
+            readonly: false,
+            fill_height: false,
             focused,
             map_input: None,
             _subscription: subscription,
@@ -139,6 +143,21 @@ impl DoubleBorderInput {
     /// 是否禁用：换成压暗规格，输入框也不接鼠标与键盘。
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// 是否只读：仍可聚焦、选择与复制，但不接受编辑。
+    pub fn readonly(mut self, readonly: bool) -> Self {
+        self.readonly = readonly;
+        self
+    }
+
+    /// 让多行输入框撑满父容器高度；单行输入忽略。
+    ///
+    /// 多行默认按 `auto_grow` 的行数定高；调用这个后外壳与输入区都改成 `h_full`，
+    /// 高度由外层容器决定。
+    pub fn fill_height(mut self) -> Self {
+        self.fill_height = true;
         self
     }
 
@@ -187,6 +206,7 @@ fn no_native_context_menu(menu: NativeMenu, _: &mut Window, _: &mut App) -> Nati
 /// (`Ctrl+C` 之类是输入框按自己的键上下文处理的)。
 fn input_context_menu(
     menu: PopupMenu,
+    readonly: bool,
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
@@ -204,7 +224,7 @@ fn input_context_menu(
 
     menu.item(
         PopupMenuItem::new("剪切")
-            .disabled(!copyable)
+            .disabled(!copyable || readonly)
             .action(Box::new(Cut)),
     )
     .item(
@@ -212,7 +232,11 @@ fn input_context_menu(
             .disabled(!copyable)
             .action(Box::new(Copy)),
     )
-    .item(PopupMenuItem::new("粘贴").action(Box::new(Paste)))
+    .item(
+        PopupMenuItem::new("粘贴")
+            .disabled(readonly)
+            .action(Box::new(Paste)),
+    )
     .separator()
     .item(PopupMenuItem::new("全选").action(Box::new(SelectAll)))
 }
@@ -236,12 +260,14 @@ impl Render for DoubleBorderInput {
             spec.foreground
         };
 
+        let fill_height = self.fill_height && matches!(self.field, DoubleBorderField::Textarea(_));
         let field = match &self.field {
             DoubleBorderField::Input(input) => {
                 let input = Input::new(input)
                     .bordered(false)
                     .context_menu(no_native_context_menu)
                     .disabled(self.disabled)
+                    .readonly(self.readonly)
                     .with_size(self.size)
                     .rounded(radius - px(RING_WIDTH * 2.))
                     .bg(spec.fill)
@@ -263,12 +289,14 @@ impl Render for DoubleBorderInput {
                     .bordered(false)
                     .context_menu(no_native_context_menu)
                     .disabled(self.disabled)
+                    .readonly(self.readonly)
                     .with_size(self.size)
                     .rounded(radius - px(RING_WIDTH * 2.))
                     .bg(spec.fill)
                     .border_b_1()
                     .border_color(spec.inner_bottom)
                     .text_color(foreground)
+                    .when(fill_height, |this| this.h_full())
                     .into_any_element()
             }
         };
@@ -277,11 +305,15 @@ impl Render for DoubleBorderInput {
             .id(child_id(&view_id, "border"))
             .relative()
             .w_full()
+            .when(fill_height, |this| this.h_full())
             .rounded(radius)
             .bg(spec.fill)
             .border_1()
             .border_color(spec.outer_for(focused))
-            .context_menu(input_context_menu)
+            .context_menu({
+                let readonly = self.readonly;
+                move |menu, window, cx| input_context_menu(menu, readonly, window, cx)
+            })
             .when(focused, |this| {
                 this.child(
                     div()
@@ -297,6 +329,7 @@ impl Render for DoubleBorderInput {
             })
             .child(
                 div()
+                    .when(fill_height, |this| this.h_full())
                     .rounded(radius - px(RING_WIDTH))
                     .border_t_1()
                     .border_color(spec.inner)

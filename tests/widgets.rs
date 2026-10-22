@@ -265,7 +265,11 @@ fn double_border_input_accepts_input_and_textarea(cx: &mut TestAppContext) {
             DoubleBorderInput::new(input.clone(), window, cx)
                 .map_input(|input| input.cleanable(true))
         });
-        let textarea = cx.new(|cx| DoubleBorderInput::new(textarea.clone(), window, cx));
+        let textarea = cx.new(|cx| {
+            DoubleBorderInput::new(textarea.clone(), window, cx)
+                .readonly(true)
+                .fill_height()
+        });
         cx.new(|_| DoubleBorderHarness { input, textarea })
     });
 
