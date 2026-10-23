@@ -1,6 +1,6 @@
 [package]
 name = "gpui-kit-skeuomorph"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 description = "GPUI Kit 的拟物样式与组件层：规格、交互状态与逐实例控件 (按钮 / 分段控件 / 下拉菜单)"
 repository = "https://github.com/lance-kanglu/gpui-kit-skeuomorph"
