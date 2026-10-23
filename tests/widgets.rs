@@ -223,6 +223,29 @@ fn disabled_choice_checkbox_ignores_clicks(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn choice_checkbox_can_be_disabled_at_runtime(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| ChoiceCheckbox::new(cx).label("同意").checked(true))
+    });
+    let id = choice_id(&view, "control");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        view.update(cx, |view, cx| view.set_disabled(true, cx));
+        window.render_frame(cx);
+        window.click(id.clone(), cx);
+        assert!(view.read(cx).is_checked(), "禁用后点击不该改变状态");
+
+        view.update(cx, |view, cx| view.set_disabled(false, cx));
+        window.render_frame(cx);
+        window.click(id, cx);
+        assert!(!view.read(cx).is_checked(), "解禁后点击应当切换");
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn choice_radio_group_tracks_the_clicked_option(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, view) = open(cx, |_window, cx| {

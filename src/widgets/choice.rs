@@ -134,6 +134,14 @@ impl ChoiceCheckbox {
         }
     }
 
+    /// 运行时切换禁用态：禁用后不接鼠标与键盘、也不登记焦点，会触发重绘。
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if self.disabled != disabled {
+            self.disabled = disabled;
+            cx.notify();
+        }
+    }
+
     /// 勾选状态变化时的回调 (由组件自己改完状态后调用)。
     pub fn on_change(mut self, handler: impl Fn(bool, &mut Context<Self>) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
@@ -270,6 +278,14 @@ impl ChoiceSwitch {
     pub fn set_checked(&mut self, checked: bool, cx: &mut Context<Self>) {
         if self.checked != checked {
             self.checked = checked;
+            cx.notify();
+        }
+    }
+
+    /// 运行时切换禁用态：禁用后不接鼠标与键盘、也不登记焦点，会触发重绘。
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if self.disabled != disabled {
+            self.disabled = disabled;
             cx.notify();
         }
     }
@@ -427,6 +443,14 @@ impl ChoiceRadioGroup {
     pub fn set_selected(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.selected != Some(index) {
             self.selected = Some(index);
+            cx.notify();
+        }
+    }
+
+    /// 运行时切换禁用态：禁用后不接鼠标与键盘、也不登记焦点，会触发重绘。
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if self.disabled != disabled {
+            self.disabled = disabled;
             cx.notify();
         }
     }
