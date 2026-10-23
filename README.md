@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.2.2** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.2.3** (版本号以 `Cargo.toml` 为准)
 
 ## 预览
 
@@ -179,6 +179,11 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.2.3
+
+- 选择控件新增运行时 `set_disabled`：`ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` 都能在构造后切换禁用态并触发重绘，宿主不必再养一枚「禁用孪生」控件；
+- 补一条无头点击测试：禁用后点击不切换状态，解禁后恢复。
 
 ### v0.2.2
 
