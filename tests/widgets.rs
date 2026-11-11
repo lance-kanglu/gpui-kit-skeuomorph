@@ -302,6 +302,43 @@ fn double_border_input_accepts_input_and_textarea(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// 单元格里那种「右键菜单交给宿主」的输入框：开关关掉后渲染不应出错。
+struct CellMenuHarness {
+    plain: Entity<DoubleBorderInput>,
+    bare: Entity<DoubleBorderInput>,
+}
+
+impl Render for CellMenuHarness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(self.plain.clone())
+            .child(self.bare.clone())
+    }
+}
+
+#[gpui_kit::test]
+fn double_border_input_renders_with_and_without_its_own_menu(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, _) = open(cx, |window, cx| {
+        let plain = cx.new(|cx| InputState::new(window, cx).default_value("默认带菜单"));
+        let bare = cx.new(|cx| InputState::new(window, cx).default_value("菜单交给宿主"));
+        let plain = cx.new(|cx| DoubleBorderInput::new(plain.clone(), window, cx));
+        // 关掉自带菜单后元素少一层 `ContextMenu` 包装，渲染与高度都不该变。
+        let bare = cx.new(|cx| {
+            DoubleBorderInput::new(bare.clone(), window, cx).without_context_menu()
+        });
+        cx.new(|_| CellMenuHarness { plain, bare })
+    });
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+    })
+    .unwrap();
+}
+
 struct ProgressSliderHarness {
     progress: Entity<ThemeProgress>,
     loading: Entity<ThemeProgress>,

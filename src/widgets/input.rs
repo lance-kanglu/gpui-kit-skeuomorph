@@ -60,6 +60,14 @@ impl DoubleBorderField {
     fn is_focused(&self, window: &Window, cx: &App) -> bool {
         self.focus_handle(cx).is_focused(window)
     }
+
+    /// 当前有没有选中内容：决定剪切与复制能不能点。
+    fn has_selection(&self, cx: &App) -> bool {
+        match self {
+            Self::Input(input) => !input.read(cx).selected_range().is_empty(),
+            Self::Textarea(textarea) => !textarea.read(cx).selected_range().is_empty(),
+        }
+    }
 }
 
 /// 双层边框输入框。
@@ -85,6 +93,8 @@ pub struct DoubleBorderInput {
     readonly: bool,
     fill_height: bool,
     focused: bool,
+    /// 是否挂组件自带的自绘右键菜单；表格单元格由宿主统一生成菜单时要关掉。
+    context_menu: bool,
     map_input: Option<Rc<dyn Fn(Input) -> Input>>,
     _subscription: Subscription,
 }
@@ -120,6 +130,7 @@ impl DoubleBorderInput {
             readonly: false,
             fill_height: false,
             focused,
+            context_menu: true,
             map_input: None,
             _subscription: subscription,
         }
@@ -166,6 +177,32 @@ impl DoubleBorderInput {
         &self.field
     }
 
+    /// 关掉组件自带的自绘右键菜单。
+    ///
+    /// 给「外层已经挂了右键菜单」的宿主用，表格单元格就是这种：外层菜单打开时会先
+    /// 抢走焦点，组件自带的菜单随后构建，`window.focused_input` 已经解析不到目标
+    /// 输入框，菜单项点下去没有落点；两层菜单还会叠在一起，内层那份被压在外面。
+    ///
+    /// 关掉之后由宿主用 [`Self::context_menu_for`] 生成同一套菜单项。
+    pub fn without_context_menu(mut self) -> Self {
+        self.context_menu = false;
+        self
+    }
+
+    /// 以本输入框为目标构造剪切 / 复制 / 粘贴 / 全选菜单。
+    ///
+    /// 与自带菜单的差别只在目标解析：这里把动作落点直接钉在这个输入框上，不经过
+    /// `window.focused_input`，所以外层菜单先拿走焦点也不影响；禁用态仍按本输入框
+    /// 当前的选区与 `readonly` 算，口径与自带菜单一致。
+    pub fn context_menu_for(&self, menu: PopupMenu, cx: &mut App) -> PopupMenu {
+        menu_items(
+            menu,
+            self.field.has_selection(cx),
+            self.readonly,
+            Some(self.field.focus_handle(cx)),
+        )
+    }
+
     /// 从外部切换禁用态，会触发重绘。
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if self.disabled != disabled {
@@ -192,33 +229,22 @@ fn no_native_context_menu(menu: NativeMenu, _: &mut Window, _: &mut App) -> Nati
     menu
 }
 
-/// 输入框的右键菜单：剪切 / 复制 / 粘贴 / 全选。
+/// 输入框右键菜单里的四个菜单项：剪切 / 复制 / 粘贴 / 全选。
 ///
 /// 用组件自带的 `ContextMenu` (GPUI 自绘) 而不是原生菜单，所以面板就是下拉菜单、
 /// `Select`、`Combobox` 共用的那套 popover 表面，菜单项的左右内缩与字号也与它们一致。
 ///
-/// 「粘贴」照组件的口径总可用 (可编辑时都给，不偷看剪贴板)；「剪切 / 复制」按当前聚焦
-/// 输入框里有没有选中内容决定 —— 输入引擎在右键按下时就把焦点的输入登记好了，
-/// `WindowExt::focused_input` 拿到的正是被点的那个框。
-///
-/// 菜单自己会抢走焦点，所以还要把动作目标 (`action_context`) 钉回那个输入框：`PopupMenu`
-/// 在派发动作前会先聚焦这个句柄，再把动作按「当前焦点」发出去，输入框才收得到
-/// (`Ctrl+C` 之类是输入框按自己的键上下文处理的)。
-fn input_context_menu(
+/// 菜单项挂的是输入框在键盘上用的那套动作，所以派发前必须先把动作落点 (`action_context`)
+/// 钉到目标输入框上：`PopupMenu` 会先聚焦这个句柄，再按「当前焦点」把动作发出去，
+/// 输入框才收得到 (`Ctrl+C` 之类是输入框按自己的键上下文处理的)。
+fn menu_items(
     menu: PopupMenu,
+    copyable: bool,
     readonly: bool,
-    window: &mut Window,
-    cx: &mut Context<PopupMenu>,
+    target: Option<FocusHandle>,
 ) -> PopupMenu {
-    let focused = window.focused_input(cx);
-    let copyable = focused.as_ref().is_some_and(|state| match state {
-        AnyInputState::Input(state) => !state.read(cx).selected_range().is_empty(),
-        AnyInputState::Textarea(state) => !state.read(cx).selected_range().is_empty(),
-        AnyInputState::Editor(state) => !state.read(cx).selected_range().is_empty(),
-        AnyInputState::Otp(_) => false,
-    });
-    let menu = match focused.as_ref() {
-        Some(state) => menu.action_context(state.focus_handle(cx)),
+    let menu = match target {
+        Some(handle) => menu.action_context(handle),
         None => menu,
     };
 
@@ -241,6 +267,30 @@ fn input_context_menu(
     .item(PopupMenuItem::new("全选").action(Box::new(SelectAll)))
 }
 
+/// 组件自带菜单：目标从「当前聚焦的输入」反查。
+///
+/// 「粘贴」照组件的口径总可用 (可编辑时都给，不偷看剪贴板)；「剪切 / 复制」按聚焦
+/// 输入框里有没有选中内容决定。宿主自己挂了外层右键菜单时 (表格单元格) 不要再走这里 ——
+/// 那时焦点已经被外层拿走，反查会落空，改用 [`DoubleBorderInput::context_menu_for`]。
+fn input_context_menu(
+    menu: PopupMenu,
+    readonly: bool,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let focused = window.focused_input(cx);
+    let copyable = focused
+        .as_ref()
+        .is_some_and(|state| match state {
+            AnyInputState::Input(state) => !state.read(cx).selected_range().is_empty(),
+            AnyInputState::Textarea(state) => !state.read(cx).selected_range().is_empty(),
+            AnyInputState::Editor(state) => !state.read(cx).selected_range().is_empty(),
+            AnyInputState::Otp(_) => false,
+        });
+    let target = focused.as_ref().map(|state| state.focus_handle(cx));
+    menu_items(menu, copyable, readonly, target)
+}
+
 impl Render for DoubleBorderInput {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let dark = cx.theme().mode.is_dark();
@@ -251,6 +301,8 @@ impl Render for DoubleBorderInput {
         };
         let radius = cx.theme().radius;
         let focused = self.focused && !self.disabled;
+        let context_menu = self.context_menu;
+        let readonly = self.readonly;
         let halo = cx.theme().ring.opacity(0.5);
         let view_id = ElementId::View(cx.entity_id());
         // 禁用时组件会再压 50% 不透明度，先反解源色，让最终 glyph 落在规格值上。
@@ -301,7 +353,9 @@ impl Render for DoubleBorderInput {
             }
         };
 
-        div()
+        // 自绘菜单会改变元素类型 (`ContextMenu<Stateful<Div>>`)，`.when()` 要求闭包
+        // 返回同一类型，所以先建元素、再按开关决定要不要包这一层。
+        let element = div()
             .id(child_id(&view_id, "border"))
             .relative()
             .w_full()
@@ -310,10 +364,6 @@ impl Render for DoubleBorderInput {
             .bg(spec.fill)
             .border_1()
             .border_color(spec.outer_for(focused))
-            .context_menu({
-                let readonly = self.readonly;
-                move |menu, window, cx| input_context_menu(menu, readonly, window, cx)
-            })
             .when(focused, |this| {
                 this.child(
                     div()
@@ -334,6 +384,16 @@ impl Render for DoubleBorderInput {
                     .border_t_1()
                     .border_color(spec.inner)
                     .child(field),
-            )
+            );
+
+        if context_menu {
+            element
+                .context_menu(move |menu, window, cx| {
+                    input_context_menu(menu, readonly, window, cx)
+                })
+                .into_any_element()
+        } else {
+            element.into_any_element()
+        }
     }
 }
