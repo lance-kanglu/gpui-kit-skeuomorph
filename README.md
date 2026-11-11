@@ -124,7 +124,7 @@ div()
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
 
-`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。
+`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。宿主自己挂了右键菜单时 (表格单元格就是这种) 用 `.without_context_menu()` 关掉组件这份，改在自己的菜单里调 `context_menu_for`：外层菜单打开时会先抢走焦点，组件靠 `window.focused_input` 反查目标就落空了，`context_menu_for` 把动作落点直接钉在这枚输入框上，菜单项照旧按选区与 `readonly` 决定禁用态。
 
 `ThemeProgress` / `ThemeSlider` 把 `progress` 规格里的颜色与几何接到 `gpui_base` 原语上：进度条值 `0..100`、支持加载中；滑块绑定 `SliderState`，单值 / 区间 / 禁用与圆头悬停都由组件处理。同一个 `SliderState` 不要喂给两枚组件，原语的 a11y 节点 id 取自状态实体。进度块窄于条高时按条高画成一个圆点 (200px 轨道上 1% 就落在这里)，避免 GPUI 把四角半径钳到宽的一半后左端变成方角；0% 仍然什么都不画。
 
@@ -179,6 +179,12 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.2.4
+
+- `DoubleBorderInput` 新增 `.without_context_menu()`：关掉组件自带的自绘右键菜单，给外层已经挂了右键菜单的宿主用 (表格单元格)；
+- 新增 `DoubleBorderInput::context_menu_for`：以这枚输入框为目标构造同一套剪切 / 复制 / 粘贴 / 全选。自带菜单靠 `window.focused_input` 反查目标，外层菜单先抢走焦点后就解析不到，菜单项点下去没有落点；这个方法把动作目标直接钉在实体上，外层菜单开着也照常可用；
+- 补一条渲染测试覆盖「带菜单」与「菜单交给宿主」两种形态。
 
 ### v0.2.3
 
