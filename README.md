@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.2.4** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.2.5** (版本号以 `Cargo.toml` 为准)
 
 ## 预览
 
@@ -124,7 +124,9 @@ div()
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
 
-`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。宿主自己挂了右键菜单时 (表格单元格就是这种) 用 `.without_context_menu()` 关掉组件这份，改在自己的菜单里调 `context_menu_for`：外层菜单打开时会先抢走焦点，组件靠 `window.focused_input` 反查目标就落空了，`context_menu_for` 把动作落点直接钉在这枚输入框上，菜单项照旧按选区与 `readonly` 决定禁用态。
+`DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。文字色默认取规格的前景色，需要「整框按状态变色」时用 `.text_color(hsla)` 覆盖 (运行时可再调 `set_text_color`，禁用态仍按同一口径压暗)。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。宿主自己挂了右键菜单时 (表格单元格就是这种) 用 `.without_context_menu()` 关掉组件这份，改在自己的菜单里调 `context_menu_for`：外层菜单打开时会先抢走焦点，组件靠 `window.focused_input` 反查目标就落空了，`context_menu_for` 把动作落点直接钉在这枚输入框上，菜单项照旧按选区与 `readonly` 决定禁用态。
+
+单选组默认纵向；一行放得下时用 `.horizontal()` 改成横排，`item_gap(px)` 调选项间距。选项文案需要跟着外部状态变时 (例如最后一项要当场改名) 用 `set_options(.., cx)`：焦点句柄按新长度补齐或截断，选中项越界时回到「未选中」，与新建时的口径一致。
 
 `ThemeProgress` / `ThemeSlider` 把 `progress` 规格里的颜色与几何接到 `gpui_base` 原语上：进度条值 `0..100`、支持加载中；滑块绑定 `SliderState`，单值 / 区间 / 禁用与圆头悬停都由组件处理。同一个 `SliderState` 不要喂给两枚组件，原语的 a11y 节点 id 取自状态实体。进度块窄于条高时按条高画成一个圆点 (200px 轨道上 1% 就落在这里)，避免 GPUI 把四角半径钳到宽的一半后左端变成方角；0% 仍然什么都不画。
 
@@ -179,6 +181,13 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.2.5
+
+- `DoubleBorderInput` 新增 `.text_color(hsla)` / `set_text_color(..)`：覆盖规格里写死的文字色，供「整框按状态变色」的宿主用 (校验结果一致 / 部分一致 / 不一致分别落到 success / warning / danger)；底色、边框、聚焦环与禁用压暗口径不变；
+- `ChoiceRadioGroup` 新增 `.horizontal()` 与 `.item_gap(px)`：选项可排成一行，给窄窗口里的「算法 / 单位」这类短选项用；
+- `ChoiceRadioGroup` 新增 `set_options(.., cx)`：运行时换整组文案，焦点句柄按新长度补齐或截断，选中项越界时回到未选中；动态算法槽这类「最后一项要当场改名」的场景不必重建控件；
+- 补三条无头测试：横排的选项同一行且从左到右、改名后仍能点中、输入框带文字色覆盖能渲染。
 
 ### v0.2.4
 
