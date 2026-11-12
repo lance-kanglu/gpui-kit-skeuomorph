@@ -383,11 +383,14 @@ impl Render for ChoiceSwitch {
 
 /// 自创单选组：每个项前面一个 16px 圆框，选中的那枚画 6px 圆点。
 ///
-/// 纵向排列；每个项各有自己的焦点停靠点。
+/// 默认纵向排列；`.horizontal()` 改成一行，供窄窗口里的「算法 / 单位」这类短选项用。
+/// 每个项各有自己的焦点停靠点。
 pub struct ChoiceRadioGroup {
     options: Vec<SharedString>,
     selected: Option<usize>,
     disabled: bool,
+    horizontal: bool,
+    item_gap: Pixels,
     focus: Vec<FocusHandle>,
     nudge: TextNudge,
     on_change: Option<Rc<dyn Fn(usize, &mut Context<Self>)>>,
@@ -405,10 +408,24 @@ impl ChoiceRadioGroup {
             options,
             selected: None,
             disabled: false,
+            horizontal: false,
+            item_gap: px(12.),
             focus,
             nudge: TextNudge::default(),
             on_change: None,
         }
+    }
+
+    /// 横向排布 (默认纵向)。
+    pub fn horizontal(mut self) -> Self {
+        self.horizontal = true;
+        self
+    }
+
+    /// 选项之间的间距，默认 12px (与纵向的 `gap_3` 同口径)。
+    pub fn item_gap(mut self, gap: Pixels) -> Self {
+        self.item_gap = gap;
+        self
     }
 
     /// 初始选中项。
@@ -443,6 +460,32 @@ impl ChoiceRadioGroup {
     pub fn set_selected(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.selected != Some(index) {
             self.selected = Some(index);
+            cx.notify();
+        }
+    }
+
+    /// 从外部换整组选项 (受控用法)，会触发重绘。
+    ///
+    /// 焦点句柄按新长度补齐或截断；选中项越界时回到「未选中」，与新建时的口径一致。
+    /// 给「选项文案随外部状态变」的宿主用 —— 例如校验和文件点名了列表里没有的算法，
+    /// 最后一项要当场改名。
+    pub fn set_options(
+        &mut self,
+        options: impl IntoIterator<Item = impl Into<SharedString>>,
+        cx: &mut Context<Self>,
+    ) {
+        let options: Vec<SharedString> = options.into_iter().map(Into::into).collect();
+        let changed = self.options != options;
+        self.options = options;
+        self.focus
+            .resize_with(self.options.len(), || cx.focus_handle());
+        if self
+            .selected
+            .is_some_and(|index| index >= self.options.len())
+        {
+            self.selected = None;
+        }
+        if changed {
             cx.notify();
         }
     }
@@ -549,10 +592,19 @@ impl Render for ChoiceRadioGroup {
         }
 
         BaseRadioGroup::new(child_id(&view, "group"))
-            .axis(Axis::Vertical)
+            .axis(if self.horizontal {
+                Axis::Horizontal
+            } else {
+                Axis::Vertical
+            })
             .flex()
-            .flex_col()
-            .gap_3()
+            .map(|this| {
+                if self.horizontal {
+                    this.flex_row().gap(self.item_gap)
+                } else {
+                    this.flex_col().gap(self.item_gap)
+                }
+            })
             .children(items)
     }
 }

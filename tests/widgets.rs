@@ -8,7 +8,7 @@ use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     App, AppContext, Bounds, Context, ElementId, Entity, Render, Role, TestAppContext, Window,
-    WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px,
+    WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px, rgb,
 };
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, DoubleBorderInput, GradientButton, GradientSegmented,
@@ -452,4 +452,98 @@ fn tiny_progress_floors_at_a_round_dot(cx: &mut TestAppContext) {
     );
     assert_eq!(normal.size.width, px(80.), "40% 不应被最小宽度改动");
     assert_eq!(empty.size.width, px(0.), "0% 仍然不画进度块");
+}
+
+struct TextColorHarness {
+    field: Entity<DoubleBorderInput>,
+}
+
+impl Render for TextColorHarness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().flex().flex_col().gap_3().child(self.field.clone())
+    }
+}
+
+/// 整框文字色可覆盖：构造时给一次、运行时再改回去，两条路径都要能渲染。
+#[gpui_kit::test]
+fn double_border_input_renders_with_a_text_color_override(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |window, cx| {
+        let state = cx.new(|cx| TextareaState::new(window, cx).default_value("d41d8cd98f00b204"));
+        let field = cx.new(|cx| {
+            DoubleBorderInput::new(state.clone(), window, cx)
+                .fill_height()
+                .text_color(rgb(0x1a7f37).into())
+        });
+        cx.new(|_| TextColorHarness { field })
+    });
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        view.update(cx, |this, cx| {
+            this.field
+                .update(cx, |field, cx| field.set_text_color(None, cx));
+        });
+        window.render_frame(cx);
+    })
+    .unwrap();
+}
+
+/// 横排：三个选项必须落在同一行上，并且从左到右依次排开。
+#[gpui_kit::test]
+fn horizontal_radio_group_lays_options_in_one_row(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| {
+            ChoiceRadioGroup::new(cx, ["MD5", "SHA-1", "SHA-256"])
+                .horizontal()
+                .item_gap(px(16.))
+                .selected(0)
+        })
+    });
+
+    let ids = ["option-0", "option-1", "option-2"].map(|name| choice_id(&view, name));
+    let bounds = cx
+        .update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            ids.map(|id| window.find(id).bounds())
+        })
+        .unwrap();
+
+    for pair in bounds.windows(2) {
+        assert_eq!(pair[0].origin.y, pair[1].origin.y, "横排的选项必须同高");
+        assert!(
+            pair[0].origin.x < pair[1].origin.x,
+            "横排的选项要从左到右依次排开"
+        );
+    }
+}
+
+/// 选项文案可在运行时换掉：动态算法槽改名后选中项不变，改名的项还能被点中。
+#[gpui_kit::test]
+fn radio_group_options_can_be_renamed_at_runtime(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| {
+            ChoiceRadioGroup::new(cx, ["MD5", "SHA-1", "SHA-256", "SHA-512", "SHA3-256"])
+                .horizontal()
+                .selected(4)
+        })
+    });
+
+    cx.update(|app| {
+        view.update(app, |this, cx| {
+            this.set_options(["MD5", "SHA-1", "SHA-256", "SHA-512", "BLAKE2b-512"], cx);
+        });
+    });
+
+    let last = choice_id(&view, "option-4");
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(last, cx);
+    })
+    .unwrap();
+
+    let label = cx.update(|app| view.read(app).selected_label().cloned());
+    assert_eq!(label, Some("BLAKE2b-512".into()));
 }

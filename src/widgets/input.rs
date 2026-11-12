@@ -95,6 +95,8 @@ pub struct DoubleBorderInput {
     focused: bool,
     /// 是否挂组件自带的自绘右键菜单；表格单元格由宿主统一生成菜单时要关掉。
     context_menu: bool,
+    /// 覆盖规格里的文字色；`None` 表示用规格自身的值。
+    text_color: Option<Hsla>,
     map_input: Option<Rc<dyn Fn(Input) -> Input>>,
     _subscription: Subscription,
 }
@@ -131,9 +133,20 @@ impl DoubleBorderInput {
             fill_height: false,
             focused,
             context_menu: true,
+            text_color: None,
             map_input: None,
             _subscription: subscription,
         }
+    }
+
+    /// 覆盖输入区文字色；不给就用规格自己的前景色。
+    ///
+    /// 给「整框文字按状态变色」的宿主用：校验结果一致 / 部分一致 / 不一致分别落在
+    /// success / warning / danger 上时，规格里那一个固定前景色不够用。背景、边框与
+    /// 聚焦环不受影响，禁用态仍按规格压暗 (这里给的颜色会先按同一口径反解)。
+    pub fn text_color(mut self, text_color: Hsla) -> Self {
+        self.text_color = Some(text_color);
+        self
     }
 
     /// 四档尺寸之一 (默认 Medium)；多行只影响字号与内缩，不压自动增高的行数。
@@ -207,6 +220,14 @@ impl DoubleBorderInput {
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if self.disabled != disabled {
             self.disabled = disabled;
+            cx.notify();
+        }
+    }
+
+    /// 从外部换文字色，会触发重绘；`None` 回到规格自己的前景色。
+    pub fn set_text_color(&mut self, text_color: Option<Hsla>, cx: &mut Context<Self>) {
+        if self.text_color != text_color {
+            self.text_color = text_color;
             cx.notify();
         }
     }
@@ -306,10 +327,11 @@ impl Render for DoubleBorderInput {
         let halo = cx.theme().ring.opacity(0.5);
         let view_id = ElementId::View(cx.entity_id());
         // 禁用时组件会再压 50% 不透明度，先反解源色，让最终 glyph 落在规格值上。
+        let base = self.text_color.unwrap_or(spec.foreground);
         let foreground = if self.disabled {
-            undim_text(spec.foreground, spec.fill)
+            undim_text(base, spec.fill)
         } else {
-            spec.foreground
+            base
         };
 
         let fill_height = self.fill_height && matches!(self.field, DoubleBorderField::Textarea(_));
