@@ -1,13 +1,16 @@
 //! 分段控件组件：逐实例持有选中 / 按下 / 焦点状态。
 //!
-//! 整组共用一个焦点句柄，聚焦环画在整组外面 —— 分段套在内层的 `overflow_hidden` 里，
-//! 环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下换选中项，Home / End 跳首尾；
-//! 无障碍角色是 RadioGroup / RadioButton，选中态同时写进 toggled 与 selected。
+//! 外轮廓是中性灰圆角轨道，没有边框、分隔线和阴影；选中格自己画一圈与渐变描边按钮同源的
+//! 1px 渐变描边，里面再铺不透明填充。整组共用一个焦点句柄，聚焦环画在整组外面 —— 分段套在
+//! 内层的 `overflow_hidden` 里，环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下换选中项，
+//! Home / End 跳首尾；无障碍角色是 RadioGroup / RadioButton，选中态同时写进 toggled 与 selected。
 
 use crate::geometry::{
-    FOCUS_HALO_WIDTH, RING_WIDTH, segment_geometry, segment_icon_px, segment_icon_width,
+    FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry, segment_icon_px,
+    segment_icon_width, segment_radii,
 };
 use crate::gradient_outline::GradientOutlineSpec;
+use crate::segment_track::SegmentTrackSpec;
 use crate::widgets::child_id;
 use gpui_kit::TestSupportExt as _;
 use gpui_kit::component::{ActiveTheme as _, GlobalState, Icon, Sizable as _, Size};
@@ -23,7 +26,10 @@ pub enum SegmentItem {
     /// 文字项。
     Text(SharedString),
     /// 纯图标项；`label` 是无障碍名称，不是可见文字。
-    Icon { icon: Icon, label: SharedString },
+    Icon {
+        icon: Box<Icon>,
+        label: SharedString,
+    },
 }
 
 impl SegmentItem {
@@ -35,7 +41,7 @@ impl SegmentItem {
     /// 用图标和无障碍名称建一枚纯图标项。
     pub fn icon(icon: impl Into<Icon>, label: impl Into<SharedString>) -> Self {
         Self::Icon {
-            icon: icon.into(),
+            icon: Box::new(icon.into()),
             label: label.into(),
         }
     }
@@ -70,13 +76,19 @@ impl From<SharedString> for SegmentItem {
     }
 }
 
-/// 渐变描边分段控件。
+/// 中性轨道、选中项渐变描边的分段控件。
 ///
 /// ```ignore
 /// let view = cx.new(|cx| {
 ///     GradientSegmented::new(cx, ["左", "中", "右"])
 ///         .selected(1)
 ///         .on_select(|index, _, _| { /* ... */ })
+/// });
+/// let media = cx.new(|cx| {
+///     GradientSegmented::new(cx, [
+///         SegmentItem::icon(IconName::Camera, "拍照"),
+///         SegmentItem::icon(IconName::Video, "录像"),
+///     ])
 /// });
 /// div().child(view)
 /// ```
@@ -184,12 +196,16 @@ impl Render for GradientSegmented {
         } else {
             GradientOutlineSpec::normal(dark)
         };
+        let track = if self.disabled {
+            SegmentTrackSpec::disabled(dark)
+        } else {
+            SegmentTrackSpec::normal(dark)
+        };
         let radius = cx.theme().radius;
-        let inner_radius = radius - px(RING_WIDTH);
+        let (cell_radius, fill_radius) = segment_radii(radius);
         let halo = cx.theme().ring.alpha(0.5);
         let (height, padding_x) = segment_geometry(self.size);
         let focused = !self.disabled && self.focus.is_focused(window);
-        let last = self.options.len().saturating_sub(1);
         let view_id = ElementId::View(cx.entity_id());
 
         // 方向键在整组上处理：整组只有一个焦点停靠点，选中项跟着方向键走。
@@ -213,24 +229,20 @@ impl Render for GradientSegmented {
 
         let mut children: Vec<AnyElement> = Vec::new();
         for (ix, item) in self.options.iter().enumerate() {
-            if ix > 0 {
-                children.push(
-                    div()
-                        .w(px(RING_WIDTH))
-                        .h(height)
-                        .flex_shrink_0()
-                        .bg(spec.ring_top)
-                        .into_any_element(),
-                );
-            }
-
             let is_selected = ix == self.selected;
             let is_pressed = self.pressed == Some(ix);
+            let icon_only = item.is_icon_only();
             let label = item.accessible_label().clone();
-            let foreground = if is_selected {
+            let foreground = if is_pressed {
                 spec.pressed_foreground
             } else {
                 spec.foreground
+            };
+            let (ring_bottom, ring_top) = spec.ring_pair(is_selected && is_pressed);
+            let selected_fill = if is_selected && is_pressed {
+                spec.active
+            } else {
+                spec.fill
             };
             let segment = div()
                 .id(child_id(&view_id, format!("segment-{ix}")))
@@ -246,23 +258,27 @@ impl Render for GradientSegmented {
                 .items_center()
                 .justify_center()
                 .h(height)
+                .p(px(RING_WIDTH))
+                .rounded(cell_radius)
                 .flex_shrink_0()
-                .when(item.is_icon_only(), |this| {
-                    this.w(segment_icon_width(self.size))
-                })
-                .when(!item.is_icon_only(), |this| this.px(padding_x))
-                .when(ix == 0, |this| {
-                    this.rounded_tl(inner_radius).rounded_bl(inner_radius)
-                })
-                .when(ix == last, |this| {
-                    this.rounded_tr(inner_radius).rounded_br(inner_radius)
-                })
-                .bg(if is_selected || is_pressed {
-                    spec.active
-                } else {
-                    spec.fill
-                })
+                .when(icon_only, |this| this.w(segment_icon_width(self.size)))
                 .text_color(foreground)
+                // 选中的那一格用独立渐变环容器包住填充；禁用时描边退化为和按钮一样的纯色。
+                .when(is_selected, |this| {
+                    this.when(self.disabled, |this| this.bg(spec.ring_bottom))
+                        .when(!self.disabled, |this| {
+                            this.bg(linear_gradient(
+                                0.,
+                                linear_color_stop(ring_bottom, 0.),
+                                linear_color_stop(ring_top, 1.),
+                            ))
+                        })
+                })
+                // 未选中格只画悬停 / 按下的纯色反馈；轨道底色从下面透出来。
+                .when(!is_selected && is_pressed, |this| this.bg(spec.active))
+                .when(!is_selected && !is_pressed && !self.disabled, |this| {
+                    this.hover(move |this| this.bg(spec.hover))
+                })
                 .when(!self.disabled, |this| {
                     this.cursor_pointer()
                         // 右键把焦点交给整组。
@@ -273,10 +289,6 @@ impl Render for GradientSegmented {
                                 cx.notify();
                             }),
                         )
-                        // 选中的分段不再叠悬停色，免得把选中态冲淡。
-                        .when(!is_selected, |this| {
-                            this.hover(move |this| this.bg(spec.hover))
-                        })
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, window, cx| {
@@ -316,11 +328,22 @@ impl Render for GradientSegmented {
             let content = match item {
                 SegmentItem::Text(_) => label.into_any_element(),
                 SegmentItem::Icon { icon, .. } => icon
+                    .as_ref()
                     .clone()
                     .with_size(px(segment_icon_px(self.size)))
                     .text_color(foreground)
                     .into_any_element(),
             };
+            let content = div()
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(fill_radius)
+                .when(icon_only, |this| this.w_full())
+                .when(!icon_only, |this| this.px(padding_x))
+                .when(is_selected, |this| this.bg(selected_fill))
+                .child(content);
             children.push(
                 segment_text_size(segment, self.size)
                     .child(content)
@@ -337,16 +360,8 @@ impl Render for GradientSegmented {
             .flex_shrink_0()
             .rounded(radius)
             .relative()
-            .p(px(RING_WIDTH))
-            // 禁用态的描边不再是渐变，上下端同色，直接铺一层纯色。
-            .when(self.disabled, |this| this.bg(spec.ring_bottom))
-            .when(!self.disabled, |this| {
-                this.bg(linear_gradient(
-                    0.,
-                    linear_color_stop(spec.ring_bottom, 0.),
-                    linear_color_stop(spec.ring_top, 1.),
-                ))
-            })
+            .p(px(SEGMENT_TRACK_INSET))
+            .bg(track.fill)
             // 聚焦环画在整组外面：外层没有边框，内边距盒就是边框盒，所以往外让出
             // `FOCUS_HALO_WIDTH` 即可。
             .when(focused, |this| {
@@ -368,9 +383,8 @@ impl Render for GradientSegmented {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .rounded(inner_radius)
+                    .rounded(cell_radius)
                     .overflow_hidden()
-                    .bg(spec.fill)
                     // 整组只登记一个焦点停靠点；分段自己不重复登记，免得一个组占
                     // 多个 Tab 位置，也免得共享句柄让每一段都显示成「已聚焦」。
                     .when(!self.disabled, |this| {

@@ -190,6 +190,8 @@ fn gradient_segmented_supports_icon_items(cx: &mut TestAppContext) {
 
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
+        let root = window.find(choice_id(&view, "root"));
+        assert_eq!(root.bounds().size.height, px(34.));
         let first = window.find(first);
         let second_boundary = window.find(second.clone());
         assert_eq!(first.label(), Some("拍照"));

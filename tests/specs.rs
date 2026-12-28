@@ -171,6 +171,26 @@ fn segment_geometry_matches_the_button_sizes() {
     assert_eq!(segment_icon_px(Size::XSmall), 14.);
     assert_eq!(segment_icon_px(Size::Medium), 16.);
     assert_eq!(segment_icon_px(Size::Large), 18.);
+
+    // 轨道上下留白与旧外环等宽，换结构后组件总高不变。
+    for size in [Size::XSmall, Size::Small, Size::Medium, Size::Large] {
+        let (height, _) = segment_geometry(size);
+        assert_eq!(
+            height + px(SEGMENT_TRACK_INSET * 2.),
+            height + px(RING_WIDTH * 2.)
+        );
+    }
+    assert_eq!(segment_radii(px(6.)), (px(5.), px(4.)));
+    assert_eq!(segment_radii(px(1.)), (px(0.), px(0.)));
+    assert_eq!(segment_radii(px(0.)), (px(0.), px(0.)));
+}
+
+#[test]
+fn segment_track_colors_match_the_spec() {
+    assert_eq!(to_hex(SegmentTrackSpec::normal(false).fill), 0xd9dada);
+    assert_eq!(to_hex(SegmentTrackSpec::normal(true).fill), 0x202020);
+    assert_eq!(to_hex(SegmentTrackSpec::disabled(false).fill), 0xebebeb);
+    assert_eq!(to_hex(SegmentTrackSpec::disabled(true).fill), 0x151515);
 }
 
 #[test]

@@ -47,6 +47,7 @@ struct Showcase {
     size: Entity<GradientSegmented>,
     density: Entity<GradientSegmented>,
     media: Entity<GradientSegmented>,
+    media_disabled: Entity<GradientSegmented>,
     language: Entity<GradientSelect>,
     path: Entity<DoubleBorderInput>,
     bio: Entity<DoubleBorderInput>,
@@ -95,6 +96,17 @@ impl Showcase {
             )
             .selected(0)
         });
+        let media_disabled = cx.new(|cx| {
+            GradientSegmented::new(
+                cx,
+                [
+                    SegmentItem::icon(gpui_kit::assets::IconName::Camera, "拍照"),
+                    SegmentItem::icon(gpui_kit::assets::IconName::Video, "录像"),
+                ],
+            )
+            .selected(1)
+            .disabled(true)
+        });
         let language =
             cx.new(|_| GradientSelect::new(px(220.), ["Rust", "Go", "TypeScript"]).selected(1));
 
@@ -135,6 +147,7 @@ impl Showcase {
             size,
             density,
             media,
+            media_disabled,
             language,
             path,
             bio,
@@ -248,7 +261,15 @@ impl Render for Showcase {
                     .child(self.density.clone())
                     .child(self.media.clone()),
             )
-            .child(self.language.clone());
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_3()
+                    .child(self.language.clone())
+                    .child(self.media_disabled.clone()),
+            );
 
         let inputs = div()
             .flex()
@@ -288,7 +309,7 @@ impl Render for Showcase {
             ))
             .child(card(
                 "分段与下拉",
-                "分段控件可用方向键与 Home / End",
+                "中性轨道与渐变选中块，方向键与 Home / End 切换",
                 style,
                 segments.into_any_element(),
             ))

@@ -11,6 +11,7 @@
 //! | [`double_border`] | 双层边框输入框 | 外层四边 1px + 内层上下各 1px |
 //! | [`choice`] | 选择控件 | 未激活固定色、激活取主题色、禁用压一档，含文字光学补偿 |
 //! | [`progress`] | 进度条与滑块 | 槽固定色，进度取主题色 brightness(0.93) |
+//! | [`segment_track`] | 分段控件轨道 | 未选中区域的中性底色，选中项描边取渐变描边按钮规格 |
 //! | [`widgets`] | 逐实例组件 | 每枚控件一个视图实体，不需要 key (按钮 / 分段 / 下拉 / 双层边框输入框 / 进度条 / 滑块 / 选择控件) |
 //!
 //! 另有两个公共件：[`color`] 是色值换算，[`geometry`] 是描边宽度、聚焦环与尺寸口径。
@@ -29,6 +30,7 @@ pub mod geometry;
 pub mod gradient_outline;
 pub mod gradient_primary;
 pub mod progress;
+pub mod segment_track;
 pub mod widgets;
 
 pub use choice::{
@@ -41,8 +43,9 @@ pub use color::{
 };
 pub use double_border::DoubleBorderSpec;
 pub use geometry::{
-    FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, double_border_input_height, segment_font_px,
-    segment_geometry, segment_icon_px, segment_icon_width,
+    FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET,
+    double_border_input_height, segment_font_px, segment_geometry, segment_icon_px,
+    segment_icon_width, segment_radii,
 };
 pub use gradient_outline::GradientOutlineSpec;
 pub use gradient_primary::GradientPrimarySpec;
@@ -50,6 +53,7 @@ pub use progress::{
     BAR_HEIGHT, DISABLED_MIX, FILL_BRIGHTNESS, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill,
     fill_color, track_color,
 };
+pub use segment_track::SegmentTrackSpec;
 pub use widgets::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderField, DoubleBorderInput,
     GradientButton, GradientButtonKind, GradientSegmented, GradientSelect, SegmentItem,
