@@ -188,9 +188,20 @@ fn segment_geometry_matches_the_button_sizes() {
 #[test]
 fn segment_track_colors_match_the_spec() {
     assert_eq!(to_hex(SegmentTrackSpec::normal(false).fill), 0xfafafa);
+    assert_eq!(to_hex(SegmentTrackSpec::normal(false).border), 0xe5e5e5);
     assert_eq!(to_hex(SegmentTrackSpec::normal(true).fill), 0x202020);
+    assert_eq!(to_hex(SegmentTrackSpec::normal(true).border), 0x353535);
     assert_eq!(to_hex(SegmentTrackSpec::disabled(false).fill), 0xebebeb);
     assert_eq!(to_hex(SegmentTrackSpec::disabled(true).fill), 0x151515);
+    // 禁用态边线与底色同色，保持原来不显边的外观。
+    assert_eq!(
+        SegmentTrackSpec::disabled(false).border,
+        SegmentTrackSpec::disabled(false).fill
+    );
+    assert_eq!(
+        SegmentTrackSpec::disabled(true).border,
+        SegmentTrackSpec::disabled(true).fill
+    );
 }
 
 #[test]

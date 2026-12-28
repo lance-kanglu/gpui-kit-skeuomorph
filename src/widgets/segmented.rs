@@ -1,13 +1,14 @@
 //! 分段控件组件：逐实例持有选中 / 按下 / 焦点状态。
 //!
-//! 外轮廓是中性灰圆角轨道，没有边框、分隔线和阴影；选中格自己画一圈与渐变描边按钮同源的
-//! 1px 渐变描边，里面再铺不透明填充。整组共用一个焦点句柄，聚焦环画在整组外面 —— 分段套在
-//! 内层的 `overflow_hidden` 里，环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下换选中项，
-//! Home / End 跳首尾；无障碍角色是 RadioGroup / RadioButton，选中态同时写进 toggled 与 selected。
+//! 外轮廓是带 1px 纯色边的中性圆角轨道，没有分隔线和阴影；选中格自己画一圈与渐变描边按钮
+//! 同源的 1px 渐变描边，里面再铺不透明填充。整组共用一个焦点句柄，聚焦环画在整组外面 ——
+//! 分段套在内层的 `overflow_hidden` 里，环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下
+//! 换选中项，Home / End 跳首尾；无障碍角色是 RadioGroup / RadioButton，选中态同时写进
+//! toggled 与 selected。
 
 use crate::geometry::{
-    FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry, segment_icon_px,
-    segment_icon_width, segment_radii,
+    FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry,
+    segment_icon_px, segment_icon_width, segment_radii,
 };
 use crate::gradient_outline::GradientOutlineSpec;
 use crate::segment_track::SegmentTrackSpec;
@@ -360,19 +361,20 @@ impl Render for GradientSegmented {
             .flex_shrink_0()
             .rounded(radius)
             .relative()
-            .p(px(SEGMENT_TRACK_INSET))
+            .border(px(SEGMENT_TRACK_INSET))
+            .border_color(track.border)
             .bg(track.fill)
-            // 聚焦环画在整组外面：外层没有边框，内边距盒就是边框盒，所以往外让出
-            // `FOCUS_HALO_WIDTH` 即可。
+            // 聚焦环画在整组外面：外层自带 1px 轨道边线，要比 `FOCUS_HALO_WIDTH` 多让出
+            // 一个边框宽，否则会被轨道边线压住一圈。
             .when(focused, |this| {
                 this.child(
                     div()
                         .absolute()
-                        .top(-px(FOCUS_HALO_WIDTH))
-                        .left(-px(FOCUS_HALO_WIDTH))
-                        .right(-px(FOCUS_HALO_WIDTH))
-                        .bottom(-px(FOCUS_HALO_WIDTH))
-                        .rounded(radius + px(FOCUS_HALO_WIDTH))
+                        .top(-px(FOCUS_HALO_INSET))
+                        .left(-px(FOCUS_HALO_INSET))
+                        .right(-px(FOCUS_HALO_INSET))
+                        .bottom(-px(FOCUS_HALO_INSET))
+                        .rounded(radius + px(FOCUS_HALO_INSET))
                         .border(px(FOCUS_HALO_WIDTH))
                         .border_color(halo),
                 )
