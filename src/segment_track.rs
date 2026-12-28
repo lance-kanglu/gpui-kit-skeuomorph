@@ -13,7 +13,7 @@ pub struct SegmentTrackSpec {
 }
 
 impl SegmentTrackSpec {
-    /// 常态：浅色 `#d9dada`，深色 `#202020`。
+    /// 常态：浅色 `#fafafa`，深色 `#202020`。
     pub fn normal(dark: bool) -> Self {
         if dark {
             Self {
@@ -21,7 +21,7 @@ impl SegmentTrackSpec {
             }
         } else {
             Self {
-                fill: rgb(0xd9dada).into(),
+                fill: rgb(0xfafafa).into(),
             }
         }
     }

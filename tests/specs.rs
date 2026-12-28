@@ -187,7 +187,7 @@ fn segment_geometry_matches_the_button_sizes() {
 
 #[test]
 fn segment_track_colors_match_the_spec() {
-    assert_eq!(to_hex(SegmentTrackSpec::normal(false).fill), 0xd9dada);
+    assert_eq!(to_hex(SegmentTrackSpec::normal(false).fill), 0xfafafa);
     assert_eq!(to_hex(SegmentTrackSpec::normal(true).fill), 0x202020);
     assert_eq!(to_hex(SegmentTrackSpec::disabled(false).fill), 0xebebeb);
     assert_eq!(to_hex(SegmentTrackSpec::disabled(true).fill), 0x151515);
