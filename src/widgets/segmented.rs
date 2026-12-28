@@ -1,10 +1,11 @@
 //! 分段控件组件：逐实例持有选中 / 按下 / 焦点状态。
 //!
-//! 外轮廓是带 1px 纯色边的中性圆角轨道，没有分隔线和阴影；选中格自己画一圈与渐变描边按钮
-//! 同源的 1px 渐变描边，里面再铺不透明填充。整组共用一个焦点句柄，聚焦环画在整组外面 ——
-//! 分段套在内层的 `overflow_hidden` 里，环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下
-//! 换选中项，Home / End 跳首尾；无障碍角色是 RadioGroup / RadioButton，选中态同时写进
-//! toggled 与 selected。
+//! 外轮廓是带 1px 纯色边的中性圆角轨道，没有分隔线和阴影；常态选中格画一圈与渐变描边
+//! 按钮同源的 1px 渐变描边，里面再铺不透明填充。选中格覆盖在轨道之上：上下和整组外侧各
+//! 盖住 1px 轨道边线，避免选中描边与轨道边线并排出现。整组共用一个焦点句柄，聚焦环画在
+//! 整组外面，分段区不能裁剪，否则覆盖出来的选中格和聚焦环都会被裁掉。键盘在整组上处理：
+//! 左右 / 上下换选中项，Home / End 跳首尾；无障碍角色是 RadioGroup / RadioButton，选中态
+//! 同时写进 toggled 与 selected。
 
 use crate::geometry::{
     FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry,
@@ -204,6 +205,13 @@ impl Render for GradientSegmented {
         };
         let radius = cx.theme().radius;
         let (cell_radius, fill_radius) = segment_radii(radius);
+        // 常态选中格覆盖到轨道外沿，外圈沿用轨道圆角，内层只收掉一圈渐变描边；
+        // 禁用态不盖轨道，继续沿用原来的内嵌尺寸与圆角。
+        let (selected_radius, selected_fill_radius) = if self.disabled {
+            (cell_radius, fill_radius)
+        } else {
+            (radius, (radius - px(RING_WIDTH)).max(px(0.)))
+        };
         let halo = cx.theme().ring.alpha(0.5);
         let (height, padding_x) = segment_geometry(self.size);
         let focused = !self.disabled && self.focus.is_focused(window);
@@ -232,6 +240,8 @@ impl Render for GradientSegmented {
         for (ix, item) in self.options.iter().enumerate() {
             let is_selected = ix == self.selected;
             let is_pressed = self.pressed == Some(ix);
+            let is_first = ix == 0;
+            let is_last = ix + 1 == self.options.len();
             let icon_only = item.is_icon_only();
             let label = item.accessible_label().clone();
             let foreground = if is_pressed {
@@ -259,22 +269,10 @@ impl Render for GradientSegmented {
                 .items_center()
                 .justify_center()
                 .h(height)
-                .p(px(RING_WIDTH))
                 .rounded(cell_radius)
                 .flex_shrink_0()
                 .when(icon_only, |this| this.w(segment_icon_width(self.size)))
                 .text_color(foreground)
-                // 选中的那一格用独立渐变环容器包住填充；禁用时描边退化为和按钮一样的纯色。
-                .when(is_selected, |this| {
-                    this.when(self.disabled, |this| this.bg(spec.ring_bottom))
-                        .when(!self.disabled, |this| {
-                            this.bg(linear_gradient(
-                                0.,
-                                linear_color_stop(ring_bottom, 0.),
-                                linear_color_stop(ring_top, 1.),
-                            ))
-                        })
-                })
                 // 未选中格只画悬停 / 按下的纯色反馈；轨道底色从下面透出来。
                 .when(!is_selected && is_pressed, |this| this.bg(spec.active))
                 .when(!is_selected && !is_pressed && !self.disabled, |this| {
@@ -326,6 +324,49 @@ impl Render for GradientSegmented {
                         )
                 });
 
+            let ring = div()
+                .id(child_id(&view_id, format!("segment-{ix}-ring")))
+                .absolute()
+                // 常态选中格压住轨道边线：上下必盖，整组首尾再盖住外侧；禁用态不盖。
+                .top(if self.disabled {
+                    px(0.)
+                } else {
+                    -px(SEGMENT_TRACK_INSET)
+                })
+                .bottom(if self.disabled {
+                    px(0.)
+                } else {
+                    -px(SEGMENT_TRACK_INSET)
+                })
+                .left(if !self.disabled && is_first {
+                    -px(SEGMENT_TRACK_INSET)
+                } else {
+                    px(0.)
+                })
+                .right(if !self.disabled && is_last {
+                    -px(SEGMENT_TRACK_INSET)
+                } else {
+                    px(0.)
+                })
+                .rounded(selected_radius)
+                .p(px(RING_WIDTH))
+                // 禁用时的描边和按钮一样退化为纯色。
+                .when(self.disabled, |this| this.bg(spec.ring_bottom))
+                .when(!self.disabled, |this| {
+                    this.bg(linear_gradient(
+                        0.,
+                        linear_color_stop(ring_bottom, 0.),
+                        linear_color_stop(ring_top, 1.),
+                    ))
+                })
+                .child(
+                    div()
+                        .size_full()
+                        .rounded(selected_fill_radius)
+                        .bg(selected_fill),
+                )
+                // 让无头测试能核对选中覆盖层与轨道边线的相对位置；生产构建里是空操作。
+                .test_support();
             let content = match item {
                 SegmentItem::Text(_) => label.into_any_element(),
                 SegmentItem::Icon { icon, .. } => icon
@@ -342,11 +383,12 @@ impl Render for GradientSegmented {
                 .justify_center()
                 .rounded(fill_radius)
                 .when(icon_only, |this| this.w_full())
-                .when(!icon_only, |this| this.px(padding_x))
-                .when(is_selected, |this| this.bg(selected_fill))
+                // 选中格改成绝对定位的覆盖层后，文字仍留在原来的格宽里，额外交出描边宽度。
+                .when(!icon_only, |this| this.px(padding_x + px(RING_WIDTH)))
                 .child(content);
             children.push(
                 segment_text_size(segment, self.size)
+                    .when(is_selected, |this| this.child(ring))
                     .child(content)
                     // 让无头测试能按 id 找到这一段的真实边界；生产构建里是空操作。
                     .test_support()
@@ -385,8 +427,7 @@ impl Render for GradientSegmented {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .rounded(cell_radius)
-                    .overflow_hidden()
+                    // 不裁剪：选中格要覆盖到轨道边线之上，聚焦环也画在整组外面。
                     // 整组只登记一个焦点停靠点；分段自己不重复登记，免得一个组占
                     // 多个 Tab 位置，也免得共享句柄让每一段都显示成「已聚焦」。
                     .when(!self.disabled, |this| {

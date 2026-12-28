@@ -105,6 +105,12 @@ fn gradient_segmented_tracks_the_clicked_segment(cx: &mut TestAppContext) {
     });
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
+        let root = window.find(choice_id(&view, "root")).bounds();
+        let ring = window.find(choice_id(&view, "segment-0-ring")).bounds();
+        // 常态首段选中：覆盖层贴到整组外沿，盖住对应区域的轨道边线。
+        assert_eq!(ring.origin.x, root.origin.x);
+        assert_eq!(ring.origin.y, root.origin.y);
+        assert_eq!(ring.size.height, root.size.height);
         window.click(segment_id, cx);
     })
     .unwrap();
@@ -129,6 +135,12 @@ fn gradient_segmented_ignores_clicks_when_disabled(cx: &mut TestAppContext) {
     });
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
+        let root = window.find(choice_id(&view, "root")).bounds();
+        let ring = window.find(choice_id(&view, "segment-0-ring")).bounds();
+        // 禁用态保持内嵌：选中块不盖住 1px 轨道边。
+        assert_eq!(ring.origin.x, root.origin.x + px(1.));
+        assert_eq!(ring.origin.y, root.origin.y + px(1.));
+        assert_eq!(ring.size.height, root.size.height - px(2.));
         window.click(segment_id, cx);
     })
     .unwrap();
@@ -191,6 +203,11 @@ fn gradient_segmented_supports_icon_items(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         let root = window.find(choice_id(&view, "root"));
+        let root_bounds = root.bounds();
+        let ring = window.find(choice_id(&view, "segment-0-ring"));
+        assert_eq!(ring.bounds().origin, root_bounds.origin);
+        assert_eq!(ring.bounds().size.height, root_bounds.size.height);
+        assert_eq!(ring.bounds().size.width, px(41.));
         assert_eq!(root.bounds().size.height, px(34.));
         let first = window.find(first);
         let second_boundary = window.find(second.clone());
