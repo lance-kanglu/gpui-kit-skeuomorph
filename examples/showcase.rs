@@ -13,7 +13,7 @@ use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode};
 use gpui_kit::*;
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderInput, GradientButton,
-    GradientSegmented, GradientSelect, ThemeProgress, ThemeSlider, tinted_surface,
+    GradientSegmented, GradientSelect, SegmentItem, ThemeProgress, ThemeSlider, tinted_surface,
 };
 
 /// 展示页固定用 Windows 蓝，避免 `Theme::change` 把 primary 重置成默认黑。
@@ -46,6 +46,7 @@ struct Showcase {
     theme_toggle: Entity<GradientButton>,
     size: Entity<GradientSegmented>,
     density: Entity<GradientSegmented>,
+    media: Entity<GradientSegmented>,
     language: Entity<GradientSelect>,
     path: Entity<DoubleBorderInput>,
     bio: Entity<DoubleBorderInput>,
@@ -84,6 +85,16 @@ impl Showcase {
 
         let size = cx.new(|cx| GradientSegmented::new(cx, ["小", "中", "大"]).selected(1));
         let density = cx.new(|cx| GradientSegmented::new(cx, ["紧凑", "标准", "宽松"]).selected(0));
+        let media = cx.new(|cx| {
+            GradientSegmented::new(
+                cx,
+                [
+                    SegmentItem::icon(gpui_kit::assets::IconName::Camera, "拍照"),
+                    SegmentItem::icon(gpui_kit::assets::IconName::Video, "录像"),
+                ],
+            )
+            .selected(0)
+        });
         let language =
             cx.new(|_| GradientSelect::new(px(220.), ["Rust", "Go", "TypeScript"]).selected(1));
 
@@ -123,6 +134,7 @@ impl Showcase {
             theme_toggle,
             size,
             density,
+            media,
             language,
             path,
             bio,
@@ -233,7 +245,8 @@ impl Render for Showcase {
                     .items_center()
                     .gap_3()
                     .child(self.size.clone())
-                    .child(self.density.clone()),
+                    .child(self.density.clone())
+                    .child(self.media.clone()),
             )
             .child(self.language.clone());
 

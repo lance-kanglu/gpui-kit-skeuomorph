@@ -50,6 +50,22 @@ pub fn segment_font_px(size: Size) -> f32 {
     }
 }
 
+/// 分段控件纯图标项的图标边长 (逻辑像素)：比同档字号大 2px。
+pub fn segment_icon_px(size: Size) -> f32 {
+    match size {
+        Size::XSmall => 14.,
+        Size::Small => 16.,
+        Size::Medium => 16.,
+        Size::Large => 18.,
+        Size::Size(height) => (height * 0.5).into(),
+    }
+}
+
+/// 分段控件纯图标项的宽度：取段高的 1.25 倍，两格并排时天然等宽且图标居中。
+pub fn segment_icon_width(size: Size) -> Pixels {
+    segment_geometry(size).0 * 1.25
+}
+
 /// 双层边框输入框里那枚元素的高度：组件按尺寸给的输入高度再减去 1px。
 ///
 /// 元素自己还要画 1px 的下内边框，所以它包住的内容正好比默认矮 2px；整枚控件的总高 =

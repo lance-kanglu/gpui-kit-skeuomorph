@@ -23,7 +23,7 @@ pub use button::{GradientButton, GradientButtonKind};
 pub use choice::{ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, nudged_text};
 pub use input::{DoubleBorderField, DoubleBorderInput};
 pub use progress::{ThemeProgress, ThemeSlider};
-pub use segmented::GradientSegmented;
+pub use segmented::{GradientSegmented, SegmentItem};
 pub use select::GradientSelect;
 
 use gpui_kit::*;

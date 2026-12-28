@@ -4,14 +4,71 @@
 //! 环画在分段上会被裁掉。键盘在整组上处理：左右 / 上下换选中项，Home / End 跳首尾；
 //! 无障碍角色是 RadioGroup / RadioButton，选中态同时写进 toggled 与 selected。
 
-use crate::geometry::{FOCUS_HALO_WIDTH, RING_WIDTH, segment_geometry};
+use crate::geometry::{
+    FOCUS_HALO_WIDTH, RING_WIDTH, segment_geometry, segment_icon_px, segment_icon_width,
+};
 use crate::gradient_outline::GradientOutlineSpec;
 use crate::widgets::child_id;
 use gpui_kit::TestSupportExt as _;
-use gpui_kit::component::{ActiveTheme as _, GlobalState, Size};
+use gpui_kit::component::{ActiveTheme as _, GlobalState, Icon, Sizable as _, Size};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
+
+/// 一枚分段的内容：文字标签，或带无障碍名称的纯图标。
+///
+/// 纯图标项不显示 `label`，它只作为无障碍名称，也由 [`GradientSegmented::selected_label`] 返回。
+#[derive(Clone)]
+pub enum SegmentItem {
+    /// 文字项。
+    Text(SharedString),
+    /// 纯图标项；`label` 是无障碍名称，不是可见文字。
+    Icon { icon: Icon, label: SharedString },
+}
+
+impl SegmentItem {
+    /// 用文字标签建一枚文字项。
+    pub fn label(label: impl Into<SharedString>) -> Self {
+        Self::Text(label.into())
+    }
+
+    /// 用图标和无障碍名称建一枚纯图标项。
+    pub fn icon(icon: impl Into<Icon>, label: impl Into<SharedString>) -> Self {
+        Self::Icon {
+            icon: icon.into(),
+            label: label.into(),
+        }
+    }
+
+    /// 这项的无障碍名称；文字项就是它的显示文字。
+    pub fn accessible_label(&self) -> &SharedString {
+        match self {
+            Self::Text(label) | Self::Icon { label, .. } => label,
+        }
+    }
+
+    fn is_icon_only(&self) -> bool {
+        matches!(self, Self::Icon { .. })
+    }
+}
+
+impl From<&str> for SegmentItem {
+    fn from(label: &str) -> Self {
+        Self::Text(label.into())
+    }
+}
+
+impl From<String> for SegmentItem {
+    fn from(label: String) -> Self {
+        Self::Text(label.into())
+    }
+}
+
+impl From<SharedString> for SegmentItem {
+    fn from(label: SharedString) -> Self {
+        Self::Text(label)
+    }
+}
 
 /// 渐变描边分段控件。
 ///
@@ -24,7 +81,7 @@ use std::rc::Rc;
 /// div().child(view)
 /// ```
 pub struct GradientSegmented {
-    options: Vec<SharedString>,
+    options: Vec<SegmentItem>,
     size: Size,
     disabled: bool,
     selected: usize,
@@ -37,7 +94,7 @@ impl GradientSegmented {
     /// 新建一组分段控件；`cx` 用来建整组共用的焦点句柄。
     pub fn new(
         cx: &mut Context<Self>,
-        options: impl IntoIterator<Item = impl Into<SharedString>>,
+        options: impl IntoIterator<Item = impl Into<SegmentItem>>,
     ) -> Self {
         Self {
             options: options.into_iter().map(Into::into).collect(),
@@ -62,9 +119,11 @@ impl GradientSegmented {
         self.selected
     }
 
-    /// 当前选中段的文字。
+    /// 当前选中段的文字或无障碍名称。
     pub fn selected_label(&self) -> Option<&SharedString> {
-        self.options.get(self.selected)
+        self.options
+            .get(self.selected)
+            .map(SegmentItem::accessible_label)
     }
 
     /// 从外部改选中段 (受控用法)，会触发重绘。
@@ -153,7 +212,7 @@ impl Render for GradientSegmented {
         });
 
         let mut children: Vec<AnyElement> = Vec::new();
-        for (ix, label) in self.options.iter().enumerate() {
+        for (ix, item) in self.options.iter().enumerate() {
             if ix > 0 {
                 children.push(
                     div()
@@ -167,6 +226,12 @@ impl Render for GradientSegmented {
 
             let is_selected = ix == self.selected;
             let is_pressed = self.pressed == Some(ix);
+            let label = item.accessible_label().clone();
+            let foreground = if is_selected {
+                spec.pressed_foreground
+            } else {
+                spec.foreground
+            };
             let segment = div()
                 .id(child_id(&view_id, format!("segment-{ix}")))
                 .role(Role::RadioButton)
@@ -181,8 +246,11 @@ impl Render for GradientSegmented {
                 .items_center()
                 .justify_center()
                 .h(height)
-                .px(padding_x)
                 .flex_shrink_0()
+                .when(item.is_icon_only(), |this| {
+                    this.w(segment_icon_width(self.size))
+                })
+                .when(!item.is_icon_only(), |this| this.px(padding_x))
                 .when(ix == 0, |this| {
                     this.rounded_tl(inner_radius).rounded_bl(inner_radius)
                 })
@@ -194,11 +262,7 @@ impl Render for GradientSegmented {
                 } else {
                     spec.fill
                 })
-                .text_color(if is_selected {
-                    spec.pressed_foreground
-                } else {
-                    spec.foreground
-                })
+                .text_color(foreground)
                 .when(!self.disabled, |this| {
                     this.cursor_pointer()
                         // 右键把焦点交给整组。
@@ -249,9 +313,17 @@ impl Render for GradientSegmented {
                         )
                 });
 
+            let content = match item {
+                SegmentItem::Text(_) => label.into_any_element(),
+                SegmentItem::Icon { icon, .. } => icon
+                    .clone()
+                    .with_size(px(segment_icon_px(self.size)))
+                    .text_color(foreground)
+                    .into_any_element(),
+            };
             children.push(
                 segment_text_size(segment, self.size)
-                    .child(label.clone())
+                    .child(content)
                     // 让无头测试能按 id 找到这一段的真实边界；生产构建里是空操作。
                     .test_support()
                     .into_any_element(),

@@ -42,7 +42,7 @@ pub use color::{
 pub use double_border::DoubleBorderSpec;
 pub use geometry::{
     FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, double_border_input_height, segment_font_px,
-    segment_geometry,
+    segment_geometry, segment_icon_px, segment_icon_width,
 };
 pub use gradient_outline::GradientOutlineSpec;
 pub use gradient_primary::GradientPrimarySpec;
@@ -52,6 +52,6 @@ pub use progress::{
 };
 pub use widgets::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderField, DoubleBorderInput,
-    GradientButton, GradientButtonKind, GradientSegmented, GradientSelect, ThemeProgress,
-    ThemeSlider, nudged_text,
+    GradientButton, GradientButtonKind, GradientSegmented, GradientSelect, SegmentItem,
+    ThemeProgress, ThemeSlider, nudged_text,
 };

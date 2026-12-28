@@ -163,6 +163,14 @@ fn segment_geometry_matches_the_button_sizes() {
     assert_eq!(segment_font_px(Size::XSmall), 12.);
     assert_eq!(segment_font_px(Size::Medium), 14.);
     assert_eq!(segment_font_px(Size::Large), 16.);
+
+    assert_eq!(segment_icon_width(Size::XSmall), px(25.));
+    assert_eq!(segment_icon_width(Size::Small), px(30.));
+    assert_eq!(segment_icon_width(Size::Medium), px(40.));
+    assert_eq!(segment_icon_width(Size::Large), px(40.));
+    assert_eq!(segment_icon_px(Size::XSmall), 14.);
+    assert_eq!(segment_icon_px(Size::Medium), 16.);
+    assert_eq!(segment_icon_px(Size::Large), 18.);
 }
 
 #[test]

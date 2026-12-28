@@ -12,7 +12,7 @@ use gpui_kit::{
 };
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, DoubleBorderInput, GradientButton, GradientSegmented,
-    ThemeProgress, ThemeSlider,
+    SegmentItem, ThemeProgress, ThemeSlider,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -166,6 +166,46 @@ fn gradient_segmented_supports_keyboard_and_roles(cx: &mut TestAppContext) {
         // 第一段再往左应当绕到最后一段。
         window.press("left", cx);
         assert_eq!(view.read(cx).selected_index(), 2);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn gradient_segmented_supports_icon_items(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (handle, view) = open(cx, |_window, cx| {
+        cx.new(|cx| {
+            GradientSegmented::new(
+                cx,
+                [
+                    SegmentItem::icon(gpui_kit::assets::IconName::Camera, "拍照"),
+                    SegmentItem::icon(gpui_kit::assets::IconName::Video, "录像"),
+                ],
+            )
+            .selected(0)
+        })
+    });
+    let first = choice_id(&view, "segment-0");
+    let second = choice_id(&view, "segment-1");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let first = window.find(first);
+        let second_boundary = window.find(second.clone());
+        assert_eq!(first.label(), Some("拍照"));
+        assert_eq!(second_boundary.label(), Some("录像"));
+        assert_eq!(
+            first.bounds().size.width,
+            second_boundary.bounds().size.width
+        );
+        assert_eq!(first.bounds().size.width, px(40.));
+
+        window.click(second, cx);
+        assert_eq!(view.read(cx).selected_index(), 1);
+        assert_eq!(
+            view.read(cx).selected_label().map(|label| label.as_ref()),
+            Some("录像")
+        );
     })
     .unwrap();
 }
@@ -327,9 +367,8 @@ fn double_border_input_renders_with_and_without_its_own_menu(cx: &mut TestAppCon
         let bare = cx.new(|cx| InputState::new(window, cx).default_value("菜单交给宿主"));
         let plain = cx.new(|cx| DoubleBorderInput::new(plain.clone(), window, cx));
         // 关掉自带菜单后元素少一层 `ContextMenu` 包装，渲染与高度都不该变。
-        let bare = cx.new(|cx| {
-            DoubleBorderInput::new(bare.clone(), window, cx).without_context_menu()
-        });
+        let bare =
+            cx.new(|cx| DoubleBorderInput::new(bare.clone(), window, cx).without_context_menu());
         cx.new(|_| CellMenuHarness { plain, bare })
     });
 
