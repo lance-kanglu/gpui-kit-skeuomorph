@@ -15,7 +15,7 @@ pub struct SegmentTrackSpec {
 }
 
 impl SegmentTrackSpec {
-    /// 常态：浅色底色 `#e8e8e8`、边线 `#cccccc`；深色底色 `#202020`、边线 `#353535`。
+    /// 常态：浅色底色 `#e8e8e8`、边线 `#e4e4e4`；深色底色 `#202020`、边线 `#353535`。
     pub fn normal(dark: bool) -> Self {
         if dark {
             Self {
@@ -25,7 +25,7 @@ impl SegmentTrackSpec {
         } else {
             Self {
                 fill: rgb(0xe8e8e8).into(),
-                border: rgb(0xcccccc).into(),
+                border: rgb(0xe4e4e4).into(),
             }
         }
     }
