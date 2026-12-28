@@ -63,9 +63,10 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `double_border` | `DoubleBorderSpec` | 双层边框输入框的四道边框、填充与文字色 |
 | `choice` | `ChoiceSpec` / `TextNudge` | 勾选框、开关与单选组的色值、几何与文字光学补偿 |
 | `progress` | `track_color` / `fill_color` / `disabled_fill` | 进度条与滑块的槽色、进度色与禁用档 |
-| `widgets` | `GradientButton` / `GradientSegmented` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；分段控件支持方向键与 Home / End；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
+| `segment_track` | `SegmentTrackSpec` | 分段控件未选中区域的中性底色，浅色与深色各一套固定色值 |
+| `widgets` | `GradientButton` / `GradientSegmented` / `SegmentItem` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；分段控件支持文字项与纯图标项，以及方向键与 Home / End；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` / `tinted_surface` / `perceptual_lightness` | 色值换算、对比度选色，以及「混入主题色但明度不变」的表面底色 |
-| `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `segment_geometry` | 描边宽度、聚焦环偏移与尺寸口径 |
+| `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `SEGMENT_TRACK_INSET` / `segment_geometry` / `segment_radii` | 描边宽度、聚焦环偏移、分段轨道留白、同心圆角与尺寸口径 |
 
 ### 组件
 
@@ -76,7 +77,7 @@ use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::slider::SliderState;
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderInput, GradientButton,
-    GradientSegmented, GradientSelect, ThemeProgress, ThemeSlider,
+    GradientSegmented, GradientSelect, SegmentItem, ThemeProgress, ThemeSlider,
 };
 
 let save = cx.new(|_| {
@@ -86,6 +87,13 @@ let save = cx.new(|_| {
         .on_click(|_, _, _| { /* ... */ })
 });
 let level = cx.new(|cx| GradientSegmented::new(cx, ["小", "中", "大"]).selected(1));
+let media = cx.new(|cx| {
+    GradientSegmented::new(cx, [
+        SegmentItem::icon(gpui_kit::assets::IconName::Camera, "拍照"),
+        SegmentItem::icon(gpui_kit::assets::IconName::Video, "录像"),
+    ])
+    .selected(0)
+});
 let language = cx.new(|_| {
     GradientSelect::new(px(220.), ["Rust", "Go", "TypeScript"]).placeholder("选择语言")
 });
@@ -112,6 +120,7 @@ let size = cx.new(|cx| ChoiceRadioGroup::new(cx, ["小", "中", "大"]).selected
 div()
     .child(save)
     .child(level)
+    .child(media)
     .child(language)
     .child(path_field)
     .child(bio_field)
@@ -123,6 +132,8 @@ div()
 ```
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
+
+分段控件的文字项直接传字符串；纯图标项用 `SegmentItem::icon(图标, 无障碍名称)` 构造，名称不显示，由 `selected_label()` 返回，图标项按段高等比定宽。使用内置 Lucide 图标时，宿主需要像展示页一样注册 `AllAssets`。外轮廓是中性圆角轨道，选中项画与默认渐变描边按钮同源的 1px 渐变描边，没有分隔线和阴影；禁用时选中项和按钮一样退化为纯色描边。
 
 `DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。文字色默认取规格的前景色，需要「整框按状态变色」时用 `.text_color(hsla)` 覆盖 (运行时可再调 `set_text_color`，禁用态仍按同一口径压暗)。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。宿主自己挂了右键菜单时 (表格单元格就是这种) 用 `.without_context_menu()` 关掉组件这份，改在自己的菜单里调 `context_menu_for`：外层菜单打开时会先抢走焦点，组件靠 `window.focused_input` 反查目标就落空了，`context_menu_for` 把动作落点直接钉在这枚输入框上，菜单项照旧按选区与 `readonly` 决定禁用态。
 
@@ -181,6 +192,12 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### 未发布
+
+- 分段控件整体改为中性圆角轨道与选中项渐变描边：去掉整组渐变外环、分隔线和整格底色，不添加阴影；选中项与默认渐变描边按钮共用描边、填充和按下状态规格，禁用时描边同样退化为纯色；
+- 分段项新增 `SegmentItem`，支持带无障碍名称的纯图标项，原有文字字符串写法继续兼容；图标项按段高等比定宽并居中；
+- 新增 `SegmentTrackSpec`、`SEGMENT_TRACK_INSET` 与 `segment_radii`，展示页补充纯图标分段和禁用态，浅色与深色预览图按当前外观重新抓取。
 
 ### v0.2.5
 

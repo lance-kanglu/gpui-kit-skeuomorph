@@ -86,8 +86,8 @@ impl From<SharedString> for SegmentItem {
 /// });
 /// let media = cx.new(|cx| {
 ///     GradientSegmented::new(cx, [
-///         SegmentItem::icon(IconName::Camera, "拍照"),
-///         SegmentItem::icon(IconName::Video, "录像"),
+///         SegmentItem::icon(gpui_kit::assets::IconName::Camera, "拍照"),
+///         SegmentItem::icon(gpui_kit::assets::IconName::Video, "录像"),
 ///     ])
 /// });
 /// div().child(view)
