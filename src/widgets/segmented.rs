@@ -8,8 +8,8 @@
 //! 同时写进 toggled 与 selected。
 
 use crate::geometry::{
-    FOCUS_HALO_INSET, FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry,
-    segment_icon_px, segment_icon_width, segment_radii,
+    FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry, segment_icon_px,
+    segment_icon_width, segment_radii,
 };
 use crate::gradient_outline::GradientOutlineSpec;
 use crate::segment_track::SegmentTrackSpec;
@@ -403,24 +403,36 @@ impl Render for GradientSegmented {
             .flex_shrink_0()
             .rounded(radius)
             .relative()
-            .border(px(SEGMENT_TRACK_INSET))
-            .border_color(track.border)
+            .p(px(SEGMENT_TRACK_INSET))
             .bg(track.fill)
-            // 聚焦环画在整组外面：外层自带 1px 轨道边线，要比 `FOCUS_HALO_WIDTH` 多让出
-            // 一个边框宽，否则会被轨道边线压住一圈。
+            // 聚焦环画在整组外面：外层没有边框，内边距盒就是边框盒，所以往外让出
+            // `FOCUS_HALO_WIDTH` 即可。
             .when(focused, |this| {
                 this.child(
                     div()
                         .absolute()
-                        .top(-px(FOCUS_HALO_INSET))
-                        .left(-px(FOCUS_HALO_INSET))
-                        .right(-px(FOCUS_HALO_INSET))
-                        .bottom(-px(FOCUS_HALO_INSET))
-                        .rounded(radius + px(FOCUS_HALO_INSET))
+                        .top(-px(FOCUS_HALO_WIDTH))
+                        .left(-px(FOCUS_HALO_WIDTH))
+                        .right(-px(FOCUS_HALO_WIDTH))
+                        .bottom(-px(FOCUS_HALO_WIDTH))
+                        .rounded(radius + px(FOCUS_HALO_WIDTH))
                         .border(px(FOCUS_HALO_WIDTH))
                         .border_color(halo),
                 )
             })
+            // 轨道边线必须画成独立的下层：父级的 border 会压在子元素上面，选中覆盖层
+            // 就盖不住底部渐变描边了。这个子层排在分段行之前，先铺轨道边线，再画分段。
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .rounded(radius)
+                    .border(px(SEGMENT_TRACK_INSET))
+                    .border_color(track.border),
+            )
             .child(
                 div()
                     .id(child_id(&view_id, "segments"))
