@@ -12,7 +12,7 @@ use crate::geometry::{
     segment_icon_width, segment_radii,
 };
 use crate::gradient_outline::GradientOutlineSpec;
-use crate::segment_track::SegmentTrackSpec;
+use crate::segment_track::{SegmentTrackSpec, UNSELECTED_FOREGROUND_ALPHA};
 use crate::widgets::child_id;
 use gpui_kit::TestSupportExt as _;
 use gpui_kit::component::{ActiveTheme as _, GlobalState, Icon, Sizable as _, Size};
@@ -244,11 +244,15 @@ impl Render for GradientSegmented {
             let is_last = ix + 1 == self.options.len();
             let icon_only = item.is_icon_only();
             let label = item.accessible_label().clone();
-            let foreground = if is_pressed {
+            let mut foreground = if is_pressed {
                 spec.pressed_foreground
             } else {
                 spec.foreground
             };
+            // 未选中项比选中项弱一档；按下时换回按下前景，禁用态继续用禁用规格里的前景。
+            if !is_selected && !self.disabled && !is_pressed {
+                foreground = foreground.alpha(UNSELECTED_FOREGROUND_ALPHA);
+            }
             let (ring_bottom, ring_top) = spec.ring_pair(is_selected && is_pressed);
             let selected_fill = if is_selected && is_pressed {
                 spec.active
