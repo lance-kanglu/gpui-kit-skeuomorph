@@ -5,7 +5,8 @@
 //! 盖住 1px 轨道边线，避免选中描边与轨道边线并排出现。整组共用一个焦点句柄，聚焦环画在
 //! 整组外面，分段区不能裁剪，否则覆盖出来的选中格和聚焦环都会被裁掉。键盘在整组上处理：
 //! 左右 / 上下换选中项，Home / End 跳首尾；无障碍角色是 RadioGroup / RadioButton，选中态
-//! 同时写进 toggled 与 selected。
+//! 同时写进 toggled 与 selected。只有未选中项响应左键：悬停不改底色，按下时只做纯色反馈；
+//! 选中项不显示手形光标、不进入按下态，也不会再次触发选中回调。右键仍可把焦点交给整组。
 
 use crate::geometry::{
     FOCUS_HALO_WIDTH, RING_WIDTH, SEGMENT_TRACK_INSET, segment_geometry, segment_icon_px,
@@ -142,8 +143,9 @@ impl GradientSegmented {
 
     /// 从外部改选中段 (受控用法)，会触发重绘。
     pub fn set_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.selected != index {
+        if self.selected != index || self.pressed.is_some() {
             self.selected = index;
+            self.pressed = None;
             cx.notify();
         }
     }
@@ -171,8 +173,9 @@ impl GradientSegmented {
         if index >= self.options.len() {
             return;
         }
-        if self.selected != index {
+        if self.selected != index || self.pressed.is_some() {
             self.selected = index;
+            self.pressed = None;
             cx.notify();
         }
         if let Some(handler) = self.on_select.clone() {
@@ -239,7 +242,8 @@ impl Render for GradientSegmented {
         let mut children: Vec<AnyElement> = Vec::new();
         for (ix, item) in self.options.iter().enumerate() {
             let is_selected = ix == self.selected;
-            let is_pressed = self.pressed == Some(ix);
+            // 选中项不登记按下态；即使外部选区在按住期间发生变化，也不显示按下反馈。
+            let is_pressed = !is_selected && self.pressed == Some(ix);
             let is_first = ix == 0;
             let is_last = ix + 1 == self.options.len();
             let icon_only = item.is_icon_only();
@@ -253,12 +257,8 @@ impl Render for GradientSegmented {
             if !is_selected && !self.disabled && !is_pressed {
                 foreground = foreground.alpha(UNSELECTED_FOREGROUND_ALPHA);
             }
-            let (ring_bottom, ring_top) = spec.ring_pair(is_selected && is_pressed);
-            let selected_fill = if is_selected && is_pressed {
-                spec.active
-            } else {
-                spec.fill
-            };
+            // 选中项不再响应按下，描边始终是常态梯度。
+            let (ring_bottom, ring_top) = spec.ring_pair(false);
             let segment = div()
                 .id(child_id(&view_id, format!("segment-{ix}")))
                 .role(Role::RadioButton)
@@ -277,13 +277,10 @@ impl Render for GradientSegmented {
                 .flex_shrink_0()
                 .when(icon_only, |this| this.w(segment_icon_width(self.size)))
                 .text_color(foreground)
-                // 未选中格只画悬停 / 按下的纯色反馈；轨道底色从下面透出来。
+                // 未选中格悬停不改底色，只在按下时画纯色反馈；轨道底色从下面透出来。
                 .when(!is_selected && is_pressed, |this| this.bg(spec.active))
-                .when(!is_selected && !is_pressed && !self.disabled, |this| {
-                    this.hover(move |this| this.bg(spec.hover))
-                })
                 .when(!self.disabled, |this| {
-                    this.cursor_pointer()
+                    this
                         // 右键把焦点交给整组。
                         .on_mouse_down(
                             MouseButton::Right,
@@ -292,40 +289,51 @@ impl Render for GradientSegmented {
                                 cx.notify();
                             }),
                         )
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, window, cx| {
-                                // 左键不聚焦：拦掉容器的 `track_focus` 那个不看按键的
-                                // 自动聚焦 (与组件 Button 的 "Avoid focus on mouse down."
-                                // 同一招)。右键不拦，所以右键仍然能把焦点交给整组。
+                        .when(!is_selected, |this| {
+                            this.cursor_pointer()
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, window, cx| {
+                                        // 左键不聚焦：拦掉容器的 `track_focus` 那个不看按键的
+                                        // 自动聚焦 (与组件 Button 的 "Avoid focus on mouse down."
+                                        // 同一招)。右键不拦，所以右键仍然能把焦点交给整组。
+                                        window.prevent_default();
+                                        // 按下的按钮不该起窗级文字选择。
+                                        GlobalState::suppress_text_selection(cx);
+                                        if this.pressed != Some(ix) {
+                                            this.pressed = Some(ix);
+                                            cx.notify();
+                                        }
+                                    }),
+                                )
+                                .on_mouse_up(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, window, cx| {
+                                        this.pressed = None;
+                                        this.select(ix, window, cx);
+                                        // 按下态不管选中有没有变都要重绘一次。
+                                        cx.notify();
+                                    }),
+                                )
+                                // 在分段外面松手时 on_mouse_up 收不到，用 on_mouse_up_out 兜住按下态。
+                                .on_mouse_up_out(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, cx| {
+                                        if this.pressed == Some(ix) {
+                                            this.pressed = None;
+                                            cx.notify();
+                                        }
+                                    }),
+                                )
+                        })
+                        .when(is_selected, |this| {
+                            // 选中项理论上不需要再次点按：左键只拦住容器的聚焦与文字选择，
+                            // 不显示手形光标，也不登记 pressed、不触发选中回调。
+                            this.on_mouse_down(MouseButton::Left, |_, window, cx| {
                                 window.prevent_default();
-                                // 按下的按钮不该起窗级文字选择。
                                 GlobalState::suppress_text_selection(cx);
-                                if this.pressed != Some(ix) {
-                                    this.pressed = Some(ix);
-                                    cx.notify();
-                                }
-                            }),
-                        )
-                        .on_mouse_up(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, window, cx| {
-                                this.pressed = None;
-                                this.select(ix, window, cx);
-                                // 按下态不管选中有没有变都要重绘一次。
-                                cx.notify();
-                            }),
-                        )
-                        // 在分段外面松手时 on_mouse_up 收不到，用 on_mouse_up_out 兜住按下态。
-                        .on_mouse_up_out(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, _, cx| {
-                                if this.pressed == Some(ix) {
-                                    this.pressed = None;
-                                    cx.notify();
-                                }
-                            }),
-                        )
+                            })
+                        })
                 });
 
             let ring = div()
@@ -367,7 +375,7 @@ impl Render for GradientSegmented {
                     div()
                         .size_full()
                         .rounded(selected_fill_radius)
-                        .bg(selected_fill),
+                        .bg(spec.fill),
                 )
                 // 让无头测试能核对选中覆盖层与轨道边线的相对位置；生产构建里是空操作。
                 .test_support();

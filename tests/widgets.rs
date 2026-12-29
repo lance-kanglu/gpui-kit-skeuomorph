@@ -149,6 +149,51 @@ fn gradient_segmented_ignores_clicks_when_disabled(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn gradient_segmented_selected_item_ignores_left_clicks(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let selections = Rc::new(Cell::new(0));
+    let counter = selections.clone();
+    let (handle, view) = open(cx, move |_window, cx| {
+        let counter = counter.clone();
+        cx.new(move |cx| {
+            let counter = counter.clone();
+            GradientSegmented::new(cx, ["甲", "乙", "丙"])
+                .selected(0)
+                .on_select(move |_, _, _| counter.set(counter.get() + 1))
+        })
+    });
+    let first = choice_id(&view, "segment-0");
+    let second = choice_id(&view, "segment-1");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        // 选中项不响应左键：点它不改变选中，也不触发选中回调。
+        window.click(first.clone(), cx);
+        assert_eq!(view.read(cx).selected_index(), 0);
+        assert_eq!(selections.get(), 0);
+
+        // 未选中项照常点选并回报一次。
+        window.click(second.clone(), cx);
+        assert_eq!(view.read(cx).selected_index(), 1);
+        assert_eq!(selections.get(), 1);
+
+        // 新选中项自己不再响应。
+        window.click(second, cx);
+        assert_eq!(view.read(cx).selected_index(), 1);
+        assert_eq!(selections.get(), 1);
+
+        // 选区换走后，原选中项恢复可点选，随后再次变成选中项也不再响应。
+        window.click(first.clone(), cx);
+        assert_eq!(view.read(cx).selected_index(), 0);
+        assert_eq!(selections.get(), 2);
+        window.click(first, cx);
+        assert_eq!(view.read(cx).selected_index(), 0);
+        assert_eq!(selections.get(), 2);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn gradient_segmented_supports_keyboard_and_roles(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, view) = open(cx, |_window, cx| {
