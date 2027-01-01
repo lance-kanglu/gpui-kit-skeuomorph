@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.3** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.3.1** (版本号以 `Cargo.toml` 为准)
 
 ## 预览
 
@@ -193,7 +193,7 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 
 ## 更新说明
 
-### 未发布
+### v0.3.1
 
 - 分段控件未选中部分的 1px 边线乘上 `UNSELECTED_BORDER_ALPHA` (0.7)，与底色同为 70% 不透明度；边线色值 (浅色 `#e4e4e4`、深色 `#363636`) 与禁用态保持不变。
 
