@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.2.7** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.2.8** (版本号以 `Cargo.toml` 为准)
 
 ## 预览
 
@@ -63,7 +63,7 @@ gpui-kit-skeuomorph = { path = "../gpui-kit-skeuomorph" }
 | `double_border` | `DoubleBorderSpec` | 双层边框输入框的四道边框、填充与文字色 |
 | `choice` | `ChoiceSpec` / `TextNudge` | 勾选框、开关与单选组的色值、几何与文字光学补偿 |
 | `progress` | `track_color` / `fill_color` / `disabled_fill` | 进度条与滑块的槽色、进度色与禁用档 |
-| `segment_track` | `SegmentTrackSpec` / `UNSELECTED_FOREGROUND_ALPHA` | 分段控件未选中区域的中性底色、1px 纯色边与未选中前景不透明度，底色与边线分明暗两套固定值 |
+| `segment_track` | `SegmentTrackSpec` / `UNSELECTED_FOREGROUND_ALPHA` / `UNSELECTED_FILL_ALPHA` / `UNSELECTED_BORDER_ALPHA` | 分段控件未选中区域的中性底色、1px 纯色边与未选中前景不透明度，底色与边线分明暗两套固定值，常态底色 70%、边线 60% 不透明度 |
 | `widgets` | `GradientButton` / `GradientSegmented` / `SegmentItem` / `GradientSelect` / `DoubleBorderInput` / `DoubleBorderField` / `ThemeProgress` / `ThemeSlider` / `ChoiceCheckbox` / `ChoiceSwitch` / `ChoiceRadioGroup` | 逐实例组件：状态在组件里，不需要 key；分段控件支持文字项与纯图标项，以及方向键与 Home / End；双层边框输入框收单行与多行，进度条与滑块绑定状态实体 |
 | `color` | `to_hex` / `brightness` / `mix` / `foreground_on` / `tinted_surface` / `perceptual_lightness` | 色值换算、对比度选色，以及「混入主题色但明度不变」的表面底色 |
 | `geometry` | `RING_WIDTH` / `FOCUS_HALO_INSET` / `SEGMENT_TRACK_INSET` / `segment_geometry` / `segment_radii` | 描边宽度、聚焦环偏移、分段轨道留白、同心圆角与尺寸口径 |
@@ -133,7 +133,7 @@ div()
 
 选中项需要从外部改时，调组件自己的方法：`segmented.update(cx, |seg, cx| seg.set_selected(2, cx))`；读回用 `selected_index()` / `selected_label()`。
 
-分段控件的文字项直接传字符串；纯图标项用 `SegmentItem::icon(图标, 无障碍名称)` 构造，名称不显示，由 `selected_label()` 返回，图标项按段高等比定宽。使用内置 Lucide 图标时，宿主需要像展示页一样注册 `AllAssets`。外轮廓是带 1px 纯色边的中性圆角轨道，选中项画与默认渐变描边按钮同源的 1px 渐变描边，没有分隔线和阴影；常态选中块覆盖在轨道之上，选中区域的轨道边线被压在下面，不会与选中描边并排；未选中项的图标与文字按 `UNSELECTED_FOREGROUND_ALPHA` (0.7) 降低不透明度，选中项保持全不透明，禁用态继续用禁用前景色；禁用时轨道不显边，选中项和按钮一样退化为纯色描边。只有未选中项响应左键：悬停不改底色，按下时做纯色反馈；选中项不显示手形光标、不进入按下态，也不会再次触发选中回调；右键仍可把焦点交给整组。
+分段控件的文字项直接传字符串；纯图标项用 `SegmentItem::icon(图标, 无障碍名称)` 构造，名称不显示，由 `selected_label()` 返回，图标项按段高等比定宽。使用内置 Lucide 图标时，宿主需要像展示页一样注册 `AllAssets`。外轮廓是带 1px 纯色边的中性圆角轨道，选中项画与默认渐变描边按钮同源的 1px 渐变描边，没有分隔线和阴影；常态选中块覆盖在轨道之上，选中区域的轨道边线被压在下面，不会与选中描边并排；未选中区域的底色按 `UNSELECTED_FILL_ALPHA` (0.7)、边线按 `UNSELECTED_BORDER_ALPHA` (0.6) 透出宿主背景，未选中项的图标与文字按 `UNSELECTED_FOREGROUND_ALPHA` (0.7) 降低不透明度，选中项保持全不透明，禁用态继续用禁用前景色且轨道不乘透明度；禁用时轨道不显边，选中项和按钮一样退化为纯色描边。只有未选中项响应左键：悬停不改底色，按下时做纯色反馈；选中项不显示手形光标、不进入按下态，也不会再次触发选中回调；右键仍可把焦点交给整组。
 
 `DoubleBorderInput::new` 收 `Entity<InputState>` 或 `Entity<TextareaState>`，两者都通过 `Into` 落到 `DoubleBorderField`；单行按尺寸压高度，多行默认保留 `auto_grow`。只读用 `.readonly(true)`，仍可聚焦、选择与复制，右键菜单会禁用剪切与粘贴；多行需要撑满父容器时用 `.fill_height()`，外壳与输入区都改成 `h_full`，高度交给外层容器。文字色默认取规格的前景色，需要「整框按状态变色」时用 `.text_color(hsla)` 覆盖 (运行时可再调 `set_text_color`，禁用态仍按同一口径压暗)。单行还要挂 `cleanable` / `mask_toggle` / `prefix` / `suffix` 这类元素级选项时用 `.map_input(|input| ...)`，闭包每次渲染都会跑一次，多行忽略。右键菜单由组件接管：原生菜单被顶掉，换成 GPUI 自绘的剪切 / 复制 / 粘贴 / 全选；禁用时文字色先反解组件的 50% 压暗，最终 glyph 落在规格色上。宿主自己挂了右键菜单时 (表格单元格就是这种) 用 `.without_context_menu()` 关掉组件这份，改在自己的菜单里调 `context_menu_for`：外层菜单打开时会先抢走焦点，组件靠 `window.focused_input` 反查目标就落空了，`context_menu_for` 把动作落点直接钉在这枚输入框上，菜单项照旧按选区与 `readonly` 决定禁用态。
 
@@ -192,6 +192,12 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.2.8
+
+- 分段控件未选中部分的 1px 边线加深：浅色 `#e4e4e4` → `#cccccc`，深色 `#242424` → `#3c3c3c`；禁用态保持原样。
+- 未选中部分的底色与边线分别乘上 `UNSELECTED_FILL_ALPHA` (0.7) 与 `UNSELECTED_BORDER_ALPHA` (0.6)，透出宿主背景；禁用态不乘透明度，样式不变。
+- 规格测试同步断言新的边线色值、常态底色 0.7 与边线 0.6 的不透明度，以及禁用态 1.0 的不透明度。
 
 ### v0.2.7
 
