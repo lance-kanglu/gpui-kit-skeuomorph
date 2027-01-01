@@ -3,8 +3,8 @@
 //! 选中项的渐变描边、填充与前景继续用 [`crate::GradientOutlineSpec`]，与渐变描边按钮同源；
 //! 悬停和按下的纯色反馈也直接取那套规格。未选中项的前景统一乘上
 //! [`UNSELECTED_FOREGROUND_ALPHA`]，比选中项弱一档，但仍明显强于禁用前景。
-//! 未选中区域的底色与边线分别乘上 [`UNSELECTED_FILL_ALPHA`] 与 [`UNSELECTED_BORDER_ALPHA`]，
-//! 透出宿主背景；禁用态不乘透明度，边线与底色同色，视觉上不显边；轨道没有阴影。
+//! 未选中区域的底色乘上 [`UNSELECTED_FILL_ALPHA`]，透出宿主背景；边线保持 100% 不透明。
+//! 禁用态不乘透明度，边线与底色同色，视觉上不显边；轨道没有阴影。
 
 use gpui_kit::*;
 
@@ -14,10 +14,6 @@ pub const UNSELECTED_FOREGROUND_ALPHA: f32 = 0.7;
 /// 未选中区域底色的不透明度：透出宿主背景一档，不随明暗主题变化；
 /// 禁用态的轨道不乘这个值。
 pub const UNSELECTED_FILL_ALPHA: f32 = 0.7;
-
-/// 未选中区域边线的不透明度：比底色再透一档，不随明暗主题变化；
-/// 禁用态的轨道不乘这个值。
-pub const UNSELECTED_BORDER_ALPHA: f32 = 0.6;
 
 /// 一套分段轨道颜色：浅色与深色各一套固定底色和边线。
 #[derive(Clone, Copy)]
@@ -29,19 +25,18 @@ pub struct SegmentTrackSpec {
 }
 
 impl SegmentTrackSpec {
-    /// 常态：浅色底色 `#e8e8e8`、边线 `#cccccc`；深色底色 `#202020`、边线 `#3c3c3c`。
-    /// 底色乘上 [`UNSELECTED_FILL_ALPHA`] (70% 不透明度)，边线乘上
-    /// [`UNSELECTED_BORDER_ALPHA`] (60% 不透明度)。
+    /// 常态：浅色底色 `#e8e8e8`、边线 `#e4e4e4`；深色底色 `#202020`、边线 `#363636`。
+    /// 底色乘上 [`UNSELECTED_FILL_ALPHA`] (70% 不透明度)，边线保持 100% 不透明。
     pub fn normal(dark: bool) -> Self {
         if dark {
             Self {
                 fill: Hsla::from(rgb(0x202020)).alpha(UNSELECTED_FILL_ALPHA),
-                border: Hsla::from(rgb(0x3c3c3c)).alpha(UNSELECTED_BORDER_ALPHA),
+                border: rgb(0x363636).into(),
             }
         } else {
             Self {
                 fill: Hsla::from(rgb(0xe8e8e8)).alpha(UNSELECTED_FILL_ALPHA),
-                border: Hsla::from(rgb(0xcccccc)).alpha(UNSELECTED_BORDER_ALPHA),
+                border: rgb(0xe4e4e4).into(),
             }
         }
     }

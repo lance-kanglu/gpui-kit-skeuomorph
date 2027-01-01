@@ -54,8 +54,7 @@ pub use progress::{
     fill_color, track_color,
 };
 pub use segment_track::{
-    SegmentTrackSpec, UNSELECTED_BORDER_ALPHA, UNSELECTED_FILL_ALPHA,
-    UNSELECTED_FOREGROUND_ALPHA,
+    SegmentTrackSpec, UNSELECTED_FILL_ALPHA, UNSELECTED_FOREGROUND_ALPHA,
 };
 pub use widgets::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderField, DoubleBorderInput,

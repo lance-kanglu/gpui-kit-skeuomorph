@@ -189,18 +189,17 @@ fn segment_geometry_matches_the_button_sizes() {
 fn segment_track_colors_match_the_spec() {
     assert_eq!(UNSELECTED_FOREGROUND_ALPHA, 0.7);
     assert_eq!(UNSELECTED_FILL_ALPHA, 0.7);
-    assert_eq!(UNSELECTED_BORDER_ALPHA, 0.6);
     assert_eq!(to_hex(SegmentTrackSpec::normal(false).fill), 0xe8e8e8);
-    assert_eq!(to_hex(SegmentTrackSpec::normal(false).border), 0xcccccc);
+    assert_eq!(to_hex(SegmentTrackSpec::normal(false).border), 0xe4e4e4);
     assert_eq!(to_hex(SegmentTrackSpec::normal(true).fill), 0x202020);
-    assert_eq!(to_hex(SegmentTrackSpec::normal(true).border), 0x3c3c3c);
-    // 常态底色 70% 不透明度，边线 60% 不透明度。
+    assert_eq!(to_hex(SegmentTrackSpec::normal(true).border), 0x363636);
+    // 常态底色 70% 不透明度，边线 100% 不透明。
     for spec in [
         SegmentTrackSpec::normal(false),
         SegmentTrackSpec::normal(true),
     ] {
         assert_eq!(spec.fill.a, 0.7);
-        assert_eq!(spec.border.a, 0.6);
+        assert_eq!(spec.border.a, 1.);
     }
     assert_eq!(to_hex(SegmentTrackSpec::disabled(false).fill), 0xebebeb);
     assert_eq!(to_hex(SegmentTrackSpec::disabled(true).fill), 0x151515);
