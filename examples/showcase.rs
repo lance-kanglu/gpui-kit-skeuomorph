@@ -390,7 +390,11 @@ fn main() {
 
             gpui_kit::open_window(
                 WindowOptions {
-                    window_bounds: Some(WindowBounds::centered(size(px(1120.), px(760.)), cx)),
+                    window_bounds: Some(WindowBounds::centered(
+                        None,
+                        size(px(1120.), px(760.)),
+                        cx,
+                    )),
                     titlebar: Some(TitlebarOptions {
                         title: Some(
                             format!("gpui-kit-skeuomorph v{}", env!("CARGO_PKG_VERSION")).into(),
@@ -402,6 +406,6 @@ fn main() {
                 cx,
                 |window, cx| cx.new(|cx| Showcase::new(window, cx)),
             )
-            .expect("打开展示窗口失败");
+            .detach_and_log_err(cx);
         });
 }

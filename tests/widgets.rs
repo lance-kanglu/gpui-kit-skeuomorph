@@ -7,8 +7,8 @@ use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, ElementId, Entity, Render, Role, TestAppContext, Window,
-    WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px, rgb,
+    App, AppContext, Context, ElementId, Entity, Render, Role, TestAppContext, Window,
+    WindowHandle, div, prelude::*, px, rgb,
 };
 use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, DoubleBorderInput, GradientButton, GradientSegmented,
@@ -21,18 +21,13 @@ fn open<V: Render>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> (WindowHandle<Root>, Entity<V>) {
-    cx.update(|cx| {
-        let (window, content) = gpui_kit::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::maximized(None, cx))),
-                ..Default::default()
-            },
-            cx,
-            build,
-        )
-        .expect("open test window");
-        (window.downcast::<Root>().expect("Base Root"), content)
-    })
+    let mut content = None;
+    let window = cx.add_window(|window, cx| {
+        let view = build(window, cx);
+        content = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    (window, content.expect("the window ran its builder"))
 }
 
 struct ButtonHarness {
