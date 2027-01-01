@@ -53,7 +53,9 @@ pub use progress::{
     BAR_HEIGHT, DISABLED_MIX, FILL_BRIGHTNESS, SLIDER_HEIGHT, THUMB_SIZE, disabled_fill,
     fill_color, track_color,
 };
-pub use segment_track::{SegmentTrackSpec, UNSELECTED_FILL_ALPHA, UNSELECTED_FOREGROUND_ALPHA};
+pub use segment_track::{
+    SegmentTrackSpec, UNSELECTED_BORDER_ALPHA, UNSELECTED_FILL_ALPHA, UNSELECTED_FOREGROUND_ALPHA,
+};
 pub use widgets::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderField, DoubleBorderInput,
     GradientButton, GradientButtonKind, GradientSegmented, GradientSelect, SegmentItem,
