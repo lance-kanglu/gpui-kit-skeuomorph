@@ -15,18 +15,56 @@ use gpui_kit_skeuomorph::{
     ChoiceCheckbox, ChoiceRadioGroup, ChoiceSwitch, DoubleBorderInput, GradientButton,
     GradientSegmented, GradientSelect, SegmentItem, ThemeProgress, ThemeSlider, tinted_surface,
 };
+#[cfg(target_os = "windows")]
+use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
+#[cfg(target_os = "windows")]
+use std::mem::size_of_val;
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::Foundation::HWND;
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 
 /// 展示页固定用 Windows 蓝，避免 `Theme::change` 把 primary 重置成默认黑。
 const ACCENT: u32 = 0x0078d4;
 
 /// 切模式并钉回展示用的主题色。`Theme::change` 会重载注册表里的主题，
 /// 顺带把 primary 重置成默认值，所以每次换模式都要重新写一遍。
-fn set_theme(mode: ThemeMode, cx: &mut App) {
+fn set_theme(mode: ThemeMode, window: Option<&mut Window>, cx: &mut App) {
+    let dark = mode.is_dark();
     Theme::change(mode, None, cx);
     Theme::update(cx, |theme| {
         theme.colors.primary = rgb(ACCENT).into();
     });
+    if let Some(window) = window {
+        sync_native_titlebar(dark, window);
+    }
 }
+
+/// 同步原生标题栏的深浅色。
+///
+/// 官方 GPUI 0.3.0 的 Windows 后端只按系统外观绘制标题栏，`App::set_window_appearance`
+/// 在该平台也是空操作；应用自己换主题后直接写 DWM 属性。
+#[cfg(target_os = "windows")]
+fn sync_native_titlebar(dark: bool, window: &mut Window) {
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return;
+    };
+    let enabled: i32 = i32::from(dark);
+    unsafe {
+        DwmSetWindowAttribute(
+            handle.hwnd.get() as HWND,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            &enabled as *const _ as *const _,
+            size_of_val(&enabled) as u32,
+        );
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn sync_native_titlebar(_dark: bool, _window: &mut Window) {}
 
 /// 一张卡片要用的固定颜色与圆角，复制出来免得 `cx.theme()` 的借用跨过渲染。
 #[derive(Clone, Copy)]
@@ -74,13 +112,13 @@ impl Showcase {
         let theme_toggle = cx.new(|_| {
             GradientButton::new()
                 .label("切换深浅色")
-                .on_click(|_, _, cx| {
+                .on_click(|_, window, cx| {
                     let next = if cx.theme().mode.is_dark() {
                         ThemeMode::Light
                     } else {
                         ThemeMode::Dark
                     };
-                    set_theme(next, cx);
+                    set_theme(next, Some(window), cx);
                 })
         });
 
@@ -382,11 +420,12 @@ fn main() {
             gpui_kit::init(cx);
             gpui_kit::component::set_locale("zh-CN");
 
-            let mode = match std::env::var("SKEUOMORPH_THEME").as_deref() {
-                Ok("dark") => ThemeMode::Dark,
-                _ => ThemeMode::Light,
+            let dark = match std::env::var("SKEUOMORPH_THEME").as_deref() {
+                Ok("dark") => true,
+                _ => false,
             };
-            set_theme(mode, cx);
+            let mode = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+            set_theme(mode, None, cx);
 
             gpui_kit::open_window(
                 WindowOptions {
@@ -404,7 +443,11 @@ fn main() {
                     ..Default::default()
                 },
                 cx,
-                |window, cx| cx.new(|cx| Showcase::new(window, cx)),
+                move |window, cx| {
+                    let view = cx.new(|cx| Showcase::new(window, cx));
+                    sync_native_titlebar(dark, window);
+                    view
+                },
             )
             .detach_and_log_err(cx);
         });

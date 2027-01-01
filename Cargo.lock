@@ -2867,6 +2867,8 @@ version = "0.2.9"
 dependencies = [
  "cocoa",
  "gpui-kit",
+ "raw-window-handle",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

@@ -19,6 +19,11 @@ gpui-kit = { version = "1.2.0", features = ["test-support"] }
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 cocoa = "=0.26.0"
 
+# 展示页恢复深色原生标题栏：官方 GPUI 0.3.0 的 Windows 后端不跟随应用主题。
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+
 # GPUI 全链路很重：依赖用 O2 编译一次，本 crate 保持 O1，兼顾编译速度与运行流畅度。
 [profile.dev]
 opt-level = 1
