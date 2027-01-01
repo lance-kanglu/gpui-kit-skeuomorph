@@ -424,7 +424,11 @@ fn main() {
                 Ok("dark") => true,
                 _ => false,
             };
-            let mode = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+            let mode = if dark {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            };
             set_theme(mode, None, cx);
 
             gpui_kit::open_window(

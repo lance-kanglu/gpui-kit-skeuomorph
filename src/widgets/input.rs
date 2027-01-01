@@ -300,14 +300,12 @@ fn input_context_menu(
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
     let focused = window.focused_input(cx);
-    let copyable = focused
-        .as_ref()
-        .is_some_and(|state| match state {
-            AnyInputState::Input(state) => !state.read(cx).selected_range().is_empty(),
-            AnyInputState::Textarea(state) => !state.read(cx).selected_range().is_empty(),
-            AnyInputState::Editor(state) => !state.read(cx).selected_range().is_empty(),
-            AnyInputState::Otp(_) => false,
-        });
+    let copyable = focused.as_ref().is_some_and(|state| match state {
+        AnyInputState::Input(state) => !state.read(cx).selected_range().is_empty(),
+        AnyInputState::Textarea(state) => !state.read(cx).selected_range().is_empty(),
+        AnyInputState::Editor(state) => !state.read(cx).selected_range().is_empty(),
+        AnyInputState::Otp(_) => false,
+    });
     let target = focused.as_ref().map(|state| state.focus_handle(cx));
     menu_items(menu, copyable, readonly, target)
 }
