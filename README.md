@@ -2,7 +2,7 @@
 
 GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口径与几何常量) 与**组件** (每枚控件一个视图实体、不需要 key)。`cargo run --example showcase` 可以直接看全部组件，展示不再依赖外部仓库。
 
-> 当前版本：**v0.2.9** (版本号以 `Cargo.toml` 为准)
+> 当前版本：**v0.3** (版本号以 `Cargo.toml` 为准)
 
 ## 预览
 
@@ -18,8 +18,8 @@ GPUI Kit 的拟物样式层，分两层：**规格** (色值推导、尺寸口�
 
 | 程序 | 版本 | 说明 |
 | --- | :-: | --- |
-| Rust | ≥1.85 | 使用 `edition 2024` |
-| gpui-kit | 0.7.3 | 唯一直接依赖，带出 gpui / gpui-base / gpui-component / assets |
+| Rust | ≥1.100 | 使用 `edition 2024`，官方 GPUI 0.3.0 的宏依赖 1.100 稳定的 `str::trim_prefix` |
+| gpui-kit | 1.2.0 | 唯一直接依赖，带出 gpui / gpui-base / gpui-component / assets |
 
 具体依赖请查阅 `Cargo.toml`；本 crate 只依赖 `gpui-kit` 一个包，不必另外声明 `gpui-pre` 或 `gpui-component`。
 
@@ -192,6 +192,14 @@ assert!((perceptual_lightness(canvas) - target).abs() < 1e-3);
 - **中性主题色** (系统没给强调色时) 混色不改色相，归一回原明度就是原色，不必写特例。
 
 ## 更新说明
+
+### v0.3
+
+- 升级到 `gpui-kit 1.2.0` 与 `gpui-component 1.2.0`：默认后端从 `gpui-pre` 切换为官方 `gpui 0.3.0`，最低 Rust 版本提高到 1.100；
+- 适配 `WindowBounds::centered` 新增的 `display_id` 参数与异步 `open_window`；无头测试改用同步窗口并显式挂载 `Base Root`；
+- 展示页在 Windows 下用 `DWMWA_USE_IMMERSIVE_DARK_MODE` 同步原生标题栏深浅色，覆盖官方 GPUI 0.3.0 的 Windows 后端只跟随系统外观的行为；启动与点击「切换深浅色」都会生效；
+- 浅色 / 深色展示图按 `v0.3.0` 重新抓取；组件布局与主色块不变，文字与渐变描边出现新渲染器的抗锯齿差异，“加载中”进度条仍是 1 秒循环动画；
+- `cargo test` 通过 22 个规格测试、18 个无头交互测试与文档测试。
 
 ### v0.2.9
 
